@@ -105,7 +105,7 @@ test('a screen reader finds only the open page, and hears its number', async ({ 
 
 test('the keyboard reaches everything and the focus is never lost', async ({ page }) => {
   await open(page, 'book');
-  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  const focused = () => page.evaluate(() => (document.hasFocus() ? document.activeElement?.getAttribute('aria-label') : null));
   const seen: (string | null | undefined)[] = [];
   for (let i = 0; i < 9; i++) {
     await page.keyboard.press('Tab');

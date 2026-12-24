@@ -59,10 +59,10 @@ for (const [name, options] of [['in a worker', '{}'], ['without a renderer worke
     await expect(picture(page)).toBeVisible();
     expect(workers().some((w) => w.url().includes('renderer'))).toBe(name === 'in a worker');
     // The photo begins at x 100, y 240 of 600 x 840, with squares of 100.
-    const [r, , b] = await color(page, 150 / 600, 290 / 840);
-    const [r2, , b2] = await color(page, 250 / 600, 290 / 840);
-    expect(b).toBeGreaterThan(r! + 80);
-    expect(r2).toBeGreaterThan(b2! + 80);
+    const blue = await color(page, 150 / 600, 290 / 840);
+    const red = await color(page, 250 / 600, 290 / 840);
+    expect(blue[2], `${blue} and ${red}`).toBeGreaterThan(blue[0]! + 80);
+    expect(red[0], `${blue} and ${red}`).toBeGreaterThan(red[2]! + 80);
     expect(await page.evaluate(() => (window as any).log)).toEqual([]);
   });
 
@@ -70,7 +70,7 @@ test('only near pages are drawn, at the size of the screen, and the large one wh
   await open(page);
   await start(page);
   await expect(page.locator('.ff-content > img')).toHaveCount(2);
-  const size = await picture(page).evaluate((img) => [(img as HTMLImageElement).naturalWidth, img.clientWidth]);
+  const size = await picture(page).evaluate((img) => [(img as HTMLImageElement).naturalWidth, img.clientWidth * devicePixelRatio]);
   expect(Math.abs(size[0]! - size[1]!)).toBeLessThan(2);
   await expect(page.locator('canvas')).toHaveCount(0);
   await page.getByRole('button', { name: 'Zoom in' }).click();

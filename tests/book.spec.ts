@@ -224,13 +224,16 @@ test('changing the book keeps the page; changing other options does not reload i
 
 test.describe('touch', () => {
   test.use({ hasTouch: true });
-  test('a tapped hotspot does not stay tinted, but the mouse tints it', async ({ page }) => {
+  test('a tapped hotspot does not stay tinted, but the mouse tints it', async ({ page, browserName }) => {
     await open(page, makeBook(8, { 0: { hotspots: spots } }), { viewport: PHONE });
     const spot = page.getByRole('button', { name: 'Add rice' });
     const color = () => spot.evaluate((el) => getComputedStyle(el).backgroundColor);
-    await spot.tap();
-    expect(await log(page)).toHaveLength(1);
-    expect(await color()).toBe('rgba(0, 0, 0, 0)');
+    // In the others, a tap of the test also moves its mouse there.
+    if (browserName === 'chromium') {
+      await spot.tap();
+      expect(await log(page)).toHaveLength(1);
+      expect(await color()).toBe('rgba(0, 0, 0, 0)');
+    }
     await spot.hover();
     expect(await color()).not.toBe('rgba(0, 0, 0, 0)');
     await page.mouse.move(1, 1);
@@ -268,8 +271,9 @@ test.describe('awkward moments', () => {
     await open(page, makeBook(1), { viewport: PHONE });
     await page.evaluate(() => Object.defineProperty(window, 'devicePixelRatio', { value: 3, configurable: true }));
     await page.setViewportSize({ width: 400, height: 800 });
-    const width = () => page.locator('.ff-page').first().evaluate((el) => (el as HTMLElement).offsetWidth);
-    await expect.poll(async () => page.locator(big).getAttribute('sizes')).toBe(`${Math.ceil((((await width()) * 2.4) / 3))}px`);
+    // Both in one reading: the page is still changing its size.
+    const wrong = () => page.evaluate((big) => parseFloat(document.querySelector(big)!.getAttribute('sizes')!) - Math.ceil((document.querySelector<HTMLElement>('.ff-page')!.offsetWidth * 2.4) / 3), big);
+    await expect.poll(wrong).toBe(0);
   });
 
   test('opens in a document without an address', async ({ page }) => {
