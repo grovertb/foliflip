@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions: {}
 concurrency:
   group: ci-${{ github.ref }}
@@ -51,8 +52,6 @@ jobs:
       - run: pnpm check:packages
 
   browsers:
-    # A private repository pays for its minutes: until this one is public, run them on your computer.
-    if: github.event.repository.private == false
     runs-on: ubuntu-24.04 # Playwright 1.60 does not know 26.04
     timeout-minutes: 20
     permissions:
