@@ -225,7 +225,8 @@ test.describe('two pages', () => {
 });
 
 test.describe('one page, touch', () => {
-  test.use({ hasTouch: true, isMobile: true, viewport: PHONE });
+  // Firefox cannot act as a phone.
+  test.use({ hasTouch: true, isMobile: ({ browserName }, use) => use(browserName !== 'firefox'), viewport: PHONE });
   const W = 366;
   const corner = async (page: Page) => { const b = await bookBox(page); return { b, x: b.x + b.width - 12, y: b.y + b.height - 12 }; };
 
@@ -618,7 +619,7 @@ test.describe('awkward moments', () => {
     await book(page);
     for (const b of await page.locator('#box .ff-button').all()) {
       const r = (await b.boundingBox())!;
-      expect(r.width).toBe(44);
+      expect(r.width).toBeCloseTo(44, 3);
       expect(r.x).toBeGreaterThanOrEqual(0);
       expect(r.x + r.width).toBeLessThanOrEqual(240);
     }

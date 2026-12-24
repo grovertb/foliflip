@@ -107,11 +107,15 @@ test('the keyboard reaches everything and the focus is never lost', async ({ pag
   await open(page, 'book');
   const focused = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
   const seen: (string | null | undefined)[] = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab');
     seen.push(await focused());
   }
-  expect(seen).toEqual(['Tools of the season', 'Add product 1', 'Go to the last page', 'See in the shop', 'Zoom out', 'Previous page', 'Next page', 'Zoom in', null]);
+  expect(seen).toEqual(['Tools of the season', 'Add product 1', 'Go to the last page', 'See in the shop', 'Zoom out', 'Previous page', 'Next page', 'Zoom in']);
+  // And it lets go: the next Tab leaves the viewer.
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement('button'), { ariaLabel: 'after' })));
+  await page.keyboard.press('Tab');
+  expect(await focused()).toBe('after');
   await page.getByRole('button', { name: 'Go to the last page' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.ff-status')).toHaveText('Page 6 of 6');

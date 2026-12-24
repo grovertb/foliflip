@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: 'tests',
   workers: 4,
   fullyParallel: true,
-  use: { baseURL: 'http://localhost:4320' },
+  use: { baseURL: 'http://localhost:4320', screenshot: 'only-on-failure' },
   webServer: { command: 'node examples/web/server.mjs', url: 'http://localhost:4320', reuseExistingServer: true },
   projects: [{ name: browser, use: { ...devices[{ chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit: 'Desktop Safari' }[browser]!] } }],
 });
