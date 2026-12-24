@@ -4,7 +4,9 @@
 
 Page-flip viewer for the web. Pages can be images or live HTML, with working links and buttons.
 
-> Not published yet, and the name is provisional.
+![A page of a tool catalogue lifts from its corner, folds and turns](docs/assets/demo.gif)
+
+> Not on npm yet. Until the first release, [build it from the source](#development).
 
 ```sh
 npm install foliflip

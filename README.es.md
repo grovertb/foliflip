@@ -4,7 +4,9 @@
 
 Visor que pasa las páginas como un libro, para la web. Las páginas pueden ser imágenes o HTML vivo, con enlaces y botones que funcionan.
 
-> Todavía no está publicado y el nombre es provisional.
+![La página de un catálogo de herramientas se levanta desde la esquina, se dobla y pasa](docs/assets/demo.gif)
+
+> Todavía no está en npm. Hasta la primera versión, [ármalo desde el código](README.md#development).
 
 ```sh
 npm install foliflip
