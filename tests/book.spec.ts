@@ -222,22 +222,28 @@ test('changing the book keeps the page; changing other options does not reload i
   await expect(page.getByRole('img', { name: 'New picture' })).toBeVisible();
 });
 
-test.describe('touch', () => {
-  test.use({ hasTouch: true });
-  test('a tapped hotspot does not stay tinted, but the mouse tints it', async ({ page, browserName }) => {
+test.describe('tint of a hotspot', () => {
+  const tint = async (page: Page) => {
     await open(page, makeBook(8, { 0: { hotspots: spots } }), { viewport: PHONE });
     const spot = page.getByRole('button', { name: 'Add rice' });
-    const color = () => spot.evaluate((el) => getComputedStyle(el).backgroundColor);
-    // In the others, a tap of the test also moves its mouse there.
-    if (browserName === 'chromium') {
-      await spot.tap();
-      expect(await log(page)).toHaveLength(1);
-      expect(await color()).toBe('rgba(0, 0, 0, 0)');
-    }
+    return { spot, color: () => spot.evaluate((el) => getComputedStyle(el).backgroundColor) };
+  };
+  test('the mouse puts it and takes it away', async ({ page }) => {
+    const { spot, color } = await tint(page);
     await spot.hover();
     expect(await color()).not.toBe('rgba(0, 0, 0, 0)');
     await page.mouse.move(1, 1);
     await expect.poll(color).toBe('rgba(0, 0, 0, 0)');
+  });
+  test.describe('with a finger', () => {
+    test.use({ hasTouch: true });
+    test('it does not stay', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'In the others, the tap of a test also moves the mouse there');
+      const { spot, color } = await tint(page);
+      await spot.tap();
+      expect(await log(page)).toHaveLength(1);
+      expect(await color()).toBe('rgba(0, 0, 0, 0)');
+    });
   });
 });
 
