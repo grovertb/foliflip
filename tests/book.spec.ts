@@ -237,7 +237,7 @@ test.describe('touch', () => {
     await spot.hover();
     expect(await color()).not.toBe('rgba(0, 0, 0, 0)');
     await page.mouse.move(1, 1);
-    expect(await color()).toBe('rgba(0, 0, 0, 0)');
+    await expect.poll(color).toBe('rgba(0, 0, 0, 0)');
   });
 });
 

@@ -46,7 +46,8 @@ export async function openPdf(file: Blob | string | URL, options: OpenPdfOptions
   try {
     const pdfjs = options.pdfjs ?? ((await import('pdfjs-dist/legacy/build/pdf.mjs')) as PdfJs);
     pdfjs.GlobalWorkerOptions.workerSrc = absolute(options.workerSrc);
-    if (options.rendererSrc) pdfjs.GlobalWorkerOptions.rendererSrc = absolute(options.rendererSrc);
+    // WebKit on Linux loses the photos there, with no error. Safari does not.
+    if (options.rendererSrc && !(/Apple/.test(navigator.vendor) && /Linux/.test(navigator.platform))) pdfjs.GlobalWorkerOptions.rendererSrc = absolute(options.rendererSrc);
     const from = file instanceof Blob ? { data: new Uint8Array(await file.arrayBuffer()) } : { url: absolute(file) };
     signal?.throwIfAborted();
     task = pdfjs.getDocument({
