@@ -1,0 +1,510 @@
+{
+ "format": 1,
+ "example": {
+  "$schema": "./book-1.schema.json",
+  "format": 1,
+  "title": "Catálogo de ejemplo",
+  "lang": "es-PE",
+  "direction": "ltr",
+  "cover": true,
+  "pages": [
+   {
+    "id": "p1",
+    "width": 1600,
+    "height": 2263,
+    "alt": "Portada",
+    "images": [
+     {
+      "width": 320,
+      "src": "p1-320.webp"
+     },
+     {
+      "width": 1080,
+      "src": "p1-1080.webp"
+     },
+     {
+      "width": 1600,
+      "src": "p1-1600.webp"
+     },
+     {
+      "width": 2160,
+      "src": "p1-2160.webp",
+      "use": "zoom"
+     }
+    ],
+    "hotspots": [
+     {
+      "id": "indice-herramientas",
+      "x": 0.1,
+      "y": 0.8,
+      "w": 0.35,
+      "h": 0.06,
+      "label": "Ir a Herramientas",
+      "href": "#p3"
+     }
+    ]
+   },
+   {
+    "id": "p2",
+    "width": 1600,
+    "height": 2263,
+    "blank": true
+   },
+   {
+    "id": "p3",
+    "width": 1600,
+    "height": 2263,
+    "alt": "Herramientas eléctricas: dos taladros",
+    "text": "Herramientas eléctricas. Taladro percutor 650 W, código 1016, S/ 189. Taladro inalámbrico 12 V, código 1017, S/ 249. Pedidos por WhatsApp.",
+    "images": [
+     {
+      "width": 320,
+      "src": "p3-320.webp"
+     },
+     {
+      "width": 1080,
+      "src": "p3-1080.webp"
+     },
+     {
+      "width": 1600,
+      "src": "p3-1600.webp"
+     },
+     {
+      "width": 2160,
+      "src": "p3-2160.webp",
+      "use": "zoom"
+     }
+    ],
+    "hotspots": [
+     {
+      "id": "h1",
+      "x": 0.1,
+      "y": 0.2,
+      "w": 0.35,
+      "h": 0.25,
+      "label": "Taladro percutor 650 W, S/ 189",
+      "data": {
+       "productId": "1016"
+      }
+     },
+     {
+      "id": "h2",
+      "x": 0.55,
+      "y": 0.2,
+      "w": 0.35,
+      "h": 0.25,
+      "label": "Taladro inalámbrico 12 V, S/ 249",
+      "href": "https://ejemplo.pe/productos/1017",
+      "data": {
+       "productId": "1017"
+      }
+     },
+     {
+      "id": "h3",
+      "x": 0.1,
+      "y": 0.9,
+      "w": 0.8,
+      "h": 0.05,
+      "label": "Llamar para hacer un pedido",
+      "href": "tel:+5110000000"
+     }
+    ],
+    "x-nota-interna": "Los campos que empiezan con x- se aceptan y el visor los ignora."
+   }
+  ]
+ },
+ "invalid": [
+  {
+   "set": [
+    "format"
+   ],
+   "to": 2,
+   "path": "format"
+  },
+  {
+   "set": [
+    "format"
+   ],
+   "to": "1",
+   "path": "format"
+  },
+  {
+   "set": [
+    "title"
+   ],
+   "to": " ",
+   "path": "title"
+  },
+  {
+   "set": [
+    "direction"
+   ],
+   "to": "up",
+   "path": "direction"
+  },
+  {
+   "set": [
+    "cover"
+   ],
+   "to": 1,
+   "path": "cover"
+  },
+  {
+   "set": [
+    "pages"
+   ],
+   "to": [],
+   "path": "pages"
+  },
+  {
+   "set": [
+    "pages",
+    1,
+    "id"
+   ],
+   "to": "p1",
+   "path": "pages[1].id"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "id"
+   ],
+   "to": "a b",
+   "path": "pages[0].id"
+  },
+  {
+   "set": [
+    "pages",
+    2,
+    "height"
+   ],
+   "to": null,
+   "path": "pages[2].height"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "alt"
+   ],
+   "to": null,
+   "path": "pages[0].alt"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "images"
+   ],
+   "to": [],
+   "path": "pages[0].images"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "images"
+   ],
+   "to": [
+    {
+     "width": 2160,
+     "src": "a",
+     "use": "zoom"
+    }
+   ],
+   "path": "pages[0].images"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "images",
+    1,
+    "width"
+   ],
+   "to": 320,
+   "path": "pages[0].images[1].width"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "images",
+    0,
+    "src"
+   ],
+   "to": "http://a.pe/x.webp",
+   "path": "pages[0].images[0].src"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "images",
+    0,
+    "src"
+   ],
+   "to": "javascript:x",
+   "path": "pages[0].images[0].src"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "images",
+    0,
+    "src"
+   ],
+   "to": "//evil.com/x",
+   "path": "pages[0].images[0].src"
+  },
+  {
+   "set": [
+    "pages",
+    2,
+    "hotspots",
+    0,
+    "x"
+   ],
+   "to": 35,
+   "path": "pages[2].hotspots[0].x"
+  },
+  {
+   "set": [
+    "pages",
+    2,
+    "hotspots",
+    0,
+    "x"
+   ],
+   "to": 0.9,
+   "path": "pages[2].hotspots[0]"
+  },
+  {
+   "set": [
+    "pages",
+    2,
+    "hotspots",
+    0,
+    "w"
+   ],
+   "to": 0,
+   "path": "pages[2].hotspots[0]"
+  },
+  {
+   "set": [
+    "pages",
+    2,
+    "hotspots",
+    1,
+    "id"
+   ],
+   "to": "h1",
+   "path": "pages[2].hotspots[1].id"
+  },
+  {
+   "set": [
+    "pages",
+    2,
+    "hotspots",
+    0,
+    "data"
+   ],
+   "to": null,
+   "path": "pages[2].hotspots[0].data"
+  },
+  {
+   "set": [
+    "pages",
+    2,
+    "hotspots",
+    1,
+    "href"
+   ],
+   "to": "javascript:x",
+   "path": "pages[2].hotspots[1].href"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "hotspots",
+    0,
+    "href"
+   ],
+   "to": "#p9",
+   "path": "pages[0].hotspots[0].href"
+  },
+  {
+   "set": [
+    "pages",
+    2,
+    "hotspots",
+    0,
+    "label"
+   ],
+   "to": "",
+   "path": "pages[2].hotspots[0].label"
+  },
+  {
+   "set": [
+    "pages",
+    1
+   ],
+   "to": {
+    "id": "p2",
+    "width": 1,
+    "height": 1,
+    "blank": true,
+    "images": []
+   },
+   "path": "pages[1]"
+  },
+  {
+   "set": [
+    "pages",
+    0,
+    "images",
+    0,
+    "width"
+   ],
+   "to": 320.5,
+   "path": "pages[0].images[0].width"
+  }
+ ],
+ "urls": [
+  [
+   "p1.webp",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/catalogo/p1.webp"
+  ],
+  [
+   "./img/p1.webp",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/catalogo/img/p1.webp"
+  ],
+  [
+   "../p1.webp",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/p1.webp"
+  ],
+  [
+   "../../../p1.webp",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/p1.webp"
+  ],
+  [
+   "/p1.webp?w=3",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/p1.webp?w=3"
+  ],
+  [
+   "a/../b/./c.webp?x=../y",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/catalogo/b/c.webp?x=../y"
+  ],
+  [
+   "..",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/"
+  ],
+  [
+   ".",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/catalogo/"
+  ],
+  [
+   "?q=1",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://ejemplo.pe/catalogo/libro.json?q=1"
+  ],
+  [
+   "https://cdn.pe/a.webp",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "https://cdn.pe/a.webp"
+  ],
+  [
+   "tel:+511",
+   "https://ejemplo.pe/catalogo/libro.json?v=2#x",
+   "tel:+511"
+  ],
+  [
+   "p1.webp",
+   "https://ejemplo.pe",
+   "https://ejemplo.pe/p1.webp"
+  ],
+  [
+   "p1.webp",
+   "https://ejemplo.pe/catalogo/",
+   "https://ejemplo.pe/catalogo/p1.webp"
+  ],
+  [
+   "p%201.webp",
+   "http://localhost:3000/a/b.json",
+   "http://localhost:3000/a/p%201.webp"
+  ],
+  [
+   "p1.webp",
+   "file:///sdcard/libro/libro.json",
+   "file:///sdcard/libro/p1.webp"
+  ]
+ ],
+ "looseUrls": [
+  [
+   "p1.webp",
+   "/catalogo/libro.json",
+   "/catalogo/p1.webp"
+  ],
+  [
+   "../p1.webp",
+   "/catalogo/libro.json",
+   "/p1.webp"
+  ],
+  [
+   "../p1.webp",
+   "libro.json",
+   "../p1.webp"
+  ],
+  [
+   "p1.webp",
+   "",
+   "p1.webp"
+  ],
+  [
+   "../../p1.webp",
+   "a/libro.json",
+   "../p1.webp"
+  ]
+ ],
+ "links": {
+  "allowed": [
+   "https://a.pe",
+   "http://a.pe",
+   "HTTPS://a.pe",
+   "mailto:a@b.pe",
+   "tel:+51999",
+   "/x",
+   "x/y?z=1",
+   "#p3"
+  ],
+  "rejected": [
+   "javascript:alert(1)",
+   "JavaScript:alert(1)",
+   "java\nscript:alert(1)",
+   "\tjavascript:alert(1)",
+   " javascript:alert(1)",
+   "data:text/html,x",
+   "vbscript:x",
+   "file:///c",
+   "//evil.com",
+   "\\\\evil.com",
+   "https://a.pe\\b",
+   "blob:x",
+   "intent://x",
+   "",
+   "https:oferta"
+  ]
+ }
+}

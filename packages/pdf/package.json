@@ -1,0 +1,18 @@
+{
+  "name": "@foliflip/pdf",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Opens a PDF in the FoliFlip viewer, in the browser and without uploading it.",
+  "keywords": ["pdf", "pdf-viewer", "flipbook", "page-flip", "pdfjs"],
+  "license": "MIT",
+  "author": "Grover Trujillo Benites",
+  "repository": { "type": "git", "url": "git+https://github.com/grovertb/foliflip.git", "directory": "packages/pdf" },
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./package.json": "./package.json" },
+  "types": "./dist/index.d.ts",
+  "scripts": { "build": "tsdown" },
+  "peerDependencies": { "foliflip": "workspace:^", "pdfjs-dist": "^6.5.0" },
+  "devDependencies": { "foliflip": "workspace:*", "pdfjs-dist": "6.5.438" }
+}

@@ -1,0 +1,15 @@
+name: Idea
+description: Something the viewer should do
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you need to do?
+      description: The problem before the solution. Every feature adds weight for everyone.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?

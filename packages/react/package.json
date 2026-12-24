@@ -1,0 +1,18 @@
+{
+  "name": "@foliflip/react",
+  "version": "0.9.0",
+  "private": true,
+  "description": "React component for FoliFlip, a flipbook viewer with a realistic page fold.",
+  "keywords": ["react", "flipbook", "page-flip", "page-turn", "react-component"],
+  "license": "MIT",
+  "author": "Grover Trujillo Benites",
+  "repository": { "type": "git", "url": "git+https://github.com/grovertb/foliflip.git", "directory": "packages/react" },
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./package.json": "./package.json" },
+  "types": "./dist/index.d.ts",
+  "scripts": { "build": "tsdown" },
+  "peerDependencies": { "foliflip": "workspace:^", "react": ">=18", "react-dom": ">=18" },
+  "devDependencies": { "@types/react": "^19.0.0", "@types/react-dom": "^19.0.0", "foliflip": "workspace:*", "react": "^19.0.0", "react-dom": "^19.0.0" }
+}

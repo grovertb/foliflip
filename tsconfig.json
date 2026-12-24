@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+    "paths": { "@foliflip/fold": ["./packages/fold/src/index.ts"], "foliflip": ["./packages/web/src/index.ts"], "foliflip/hotspots": ["./packages/web/src/hotspots.ts"], "foliflip/zoom": ["./packages/web/src/zoom.ts"], "@foliflip/react": ["./packages/react/src/index.tsx"], "@foliflip/pdf": ["./packages/pdf/src/index.ts"], "@foliflip/fold/book": ["./packages/fold/src/book.ts"] }
+  },
+  "include": ["packages/*/src", "packages/*/test", "tests"]
+}

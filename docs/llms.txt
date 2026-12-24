@@ -1,0 +1,20 @@
+# FoliFlip
+
+> Page-flip viewer for the web and React. Pages can be images or live HTML, with links and buttons that work, zoom, PDF files and screen readers. MIT.
+
+The container needs a height of its own, and `foliflip/style.css` must be imported once.
+
+## Documentation
+
+- [Getting started](getting-started.md): install it and see it work
+- [Books](books.md): the JSON file with pages, images and places to tap
+- [Options, methods and events](options.md): everything it accepts
+- [Accessibility](accessibility.md): what it does and what is up to you
+- [Coming from page-flip](migrate-from-page-flip.md): equivalent options, methods and events
+- [Coming from react-pageflip](migrate-from-react-pageflip.md): the same, in React
+
+## Packages
+
+- [foliflip](../packages/web/README.md): the viewer, zoom and hotspots
+- [@foliflip/react](../packages/react/README.md): React component and Next.js
+- [@foliflip/pdf](../packages/pdf/README.md): opens a PDF, and the files to copy

@@ -1,0 +1,32 @@
+name: Something does not work
+description: A page that does not turn, an error, a wrong size
+labels: [bug]
+body:
+  - type: dropdown
+    id: package
+    attributes:
+      label: Package
+      options: [foliflip, '@foliflip/react', '@foliflip/pdf', '@foliflip/fold']
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: 'The one that "npm ls foliflip" shows'
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device, system and browser
+      placeholder: iPhone 14 Pro, iOS 27, Safari
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example that fails
+      description: A link, or the smallest code that shows it. What did you expect, and what happened?
+    validations:
+      required: true

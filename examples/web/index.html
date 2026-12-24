@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FoliFlip example</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/dist/style.css">
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; font: 15px/1.35 system-ui, sans-serif; background: #d9dcd6; color: #1d2420; overflow: hidden; }
+  header { display: flex; gap: 12px; align-items: center; padding: 10px 14px; flex-wrap: wrap; }
+  header button { font: inherit; min-height: 40px; padding: 0 14px; border: 1px solid #1d242033; border-radius: 8px; background: #fff; color: inherit; }
+  #order { margin-left: auto; font-variant-numeric: tabular-nums; }
+  #viewer { flex: 1; min-height: 0; }
+  .cover { box-sizing: border-box; height: 100%; padding: 12cqw 9cqw; background: #0b4a3a; color: #f3efe0; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover h1 { font-size: 15cqw; line-height: .95; margin: 0; letter-spacing: -.03em; }
+  .cover p { font-size: 4.2cqw; margin: 0; }
+  .list { box-sizing: border-box; height: 100%; padding: 7cqw; display: grid; grid-template: auto 1fr 1fr / 1fr 1fr; gap: 4.5cqw; }
+  .list h2 { grid-column: 1 / -1; font-size: 6cqw; margin: 0; }
+  .item { display: grid; grid-template-rows: 1fr auto auto auto; gap: 1.2cqw; font-size: 3.3cqw; min-height: 0; }
+  .item svg { width: 100%; height: 100%; min-height: 0; background: #e8ebe2; border-radius: 1.5cqw; }
+  .item b { font-size: 3.7cqw; line-height: 1.15; }
+  .item button { font: inherit; font-size: 3.4cqw; min-height: 8.5cqw; display: flex; align-items: center; justify-content: space-between; padding: 0 2.5cqw; border-radius: 1.4cqw; background: #0b4a3a; color: #fff; border: 0; cursor: pointer; }
+</style>
+<header>
+  <strong>FoliFlip</strong>
+  <button id="measure">Measure smoothness</button>
+  <output id="result"></output>
+  <output id="order">Order: 0</output>
+</header>
+<main id="viewer"></main>
+<script type="module" src="/main.js"></script>
+</html>

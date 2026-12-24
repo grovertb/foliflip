@@ -1,0 +1,25 @@
+[English](README.md)
+
+# FoliFlip
+
+Visor que pasa las páginas como un libro, para la web. Las páginas pueden ser imágenes o HTML vivo, con enlaces y botones que funcionan.
+
+> Todavía no está publicado y el nombre es provisional.
+
+```sh
+npm install foliflip
+```
+
+- [Empezar](docs/es/empezar.md)
+- [Migrar desde page-flip](docs/es/migrar-desde-page-flip.md)
+- [Migrar desde react-pageflip](docs/es/migrar-desde-react-pageflip.md)
+- [Documentación completa, en inglés](docs/README.md)
+
+| Paquete | Qué es |
+|---|---|
+| [`foliflip`](packages/web/README.md) | El visor, con zoom y zonas tocables opcionales |
+| [`@foliflip/react`](packages/react/README.md) | Componente de React |
+| [`@foliflip/pdf`](packages/pdf/README.md) | Abre un PDF en el navegador, sin subirlo |
+| [`@foliflip/fold`](packages/fold/README.md) | Solo el cálculo del doblez |
+
+No incluye papel curvo, tapas duras ni sonido. MIT © Grover Trujillo Benites y colaboradores.

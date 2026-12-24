@@ -1,0 +1,25 @@
+{
+  "name": "foliflip",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Flipbook viewer with a realistic page fold and live HTML pages.",
+  "keywords": ["flipbook", "page-flip", "page-turn", "digital-catalog", "viewer", "accessibility"],
+  "license": "MIT",
+  "author": "Grover Trujillo Benites",
+  "repository": { "type": "git", "url": "git+https://github.com/grovertb/foliflip.git", "directory": "packages/web" },
+  "type": "module",
+  "sideEffects": ["*.css"],
+  "files": ["dist"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./hotspots": { "types": "./dist/hotspots.d.ts", "default": "./dist/hotspots.js" },
+    "./zoom": { "types": "./dist/zoom.d.ts", "default": "./dist/zoom.js" },
+    "./style.css": { "types": "./dist/style.css.d.ts", "default": "./dist/style.css" },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/foliflip.min.js",
+  "jsdelivr": "./dist/foliflip.min.js",
+  "scripts": { "build": "tsdown && node build-css.mjs" },
+  "dependencies": { "@foliflip/fold": "workspace:*" }
+}

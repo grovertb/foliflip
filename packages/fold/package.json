@@ -1,0 +1,17 @@
+{
+  "name": "@foliflip/fold",
+  "version": "0.9.0",
+  "private": true,
+  "description": "Page fold geometry and spring for FoliFlip. Pure functions, no dependencies.",
+  "keywords": ["page-flip", "page-turn", "flipbook", "geometry", "worklet"],
+  "license": "MIT",
+  "author": "Grover Trujillo Benites",
+  "repository": { "type": "git", "url": "git+https://github.com/grovertb/foliflip.git", "directory": "packages/fold" },
+  "type": "module",
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./book": { "types": "./dist/book.d.ts", "default": "./dist/book.js" }, "./package.json": "./package.json" },
+  "types": "./dist/index.d.ts",
+  "scripts": { "build": "tsdown", "test": "vitest run", "vectors": "node test/vectors.ts" },
+  "devDependencies": { "fast-check": "^5.0.1" }
+}

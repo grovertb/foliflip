@@ -1,0 +1,66 @@
+# Options, methods and events
+
+The types have the same notes, so your editor shows them.
+
+## Pages
+
+Give a `book`, or `pageCount` with `renderPage`.
+
+| Option | Default | |
+|---|---|---|
+| `book` | | The JSON of a [book](books.md) |
+| `baseUrl` | The current page | Address of that JSON. Its images are relative to it |
+| `pageCount` | | |
+| `renderPage(pageIndex, element, { signal })` | | Fills an element. `signal` is aborted when the page goes away |
+| `renderZoom(pageIndex, element, { signal })` | | With the zoom plugin, draws a sharper page over an enlarged one. Returns a promise |
+| `pageAspectRatio` | `0.7071` | Width divided by height. A book uses the one of its first page |
+| `plugins` | `[]` | `zoom()`, `hotspots()`. Only read at the start |
+
+## Layout
+
+| Option | Default | |
+|---|---|---|
+| `initialPageIndex` | `0` | Only read at the start |
+| `spread` | `'auto'` | `'auto'`, `'single'` or `'double'` |
+| `cover` | What the book says, or `true` | The first page stands alone |
+| `direction` | What the book says, or `'ltr'` | `'rtl'` for Arabic, Hebrew or manga |
+| `controls` | `true` | Buttons and page number |
+| `labels` | English | [Texts](accessibility.md#what-is-up-to-you) |
+
+## Movement
+
+| Option | Default | |
+|---|---|---|
+| `drag` | `true` | |
+| `cornerHint` | `true` | Lifts the corner a little when the mouse is near |
+| `tapToTurn` | `false` | A tap turns the page. With it, a double tap does not zoom |
+| `motion` | `'auto'` | `'auto'` follows the system; `'full'` or `'reduced'` |
+
+An element with `data-no-turn` keeps the drag and the arrow keys for itself, such as a slider or a map.
+
+## Methods
+
+| | |
+|---|---|
+| `next()`, `prev()`, `goTo(pageIndex)` | They accept `{ animate: false }` |
+| `pageIndex`, `visiblePages` | |
+| `update(options)` | Changes options and keeps the page |
+| `destroy()` | |
+
+## Events
+
+| | Gets |
+|---|---|
+| `onPageChange` | `pageIndex`, `visiblePages` |
+| `onTurnStart` | `from`, `to` |
+| `onTurnEnd` | `pageIndex`, and `completed`, false when the sheet went back |
+| `onHotspotTap` | `hotspot`, `pageIndex`, `href`, `preventDefault()` |
+| `onError` | `error`, `pageIndex`. Without it, errors go to the console |
+
+## Styles
+
+| Variable | |
+|---|---|
+| `--ff-paper` | Color of the sheet |
+| `--ff-ink` | Color of its text |
+| `--ff-focus` | Ring of the focused element |

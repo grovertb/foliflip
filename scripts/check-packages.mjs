@@ -1,0 +1,95 @@
+// Packs every package as npm would get it, checks it, and uses it in an empty project. Needs a build first.
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const work = mkdtempSync(join(tmpdir(), 'foliflip-'));
+const app = join(work, 'app');
+const packed = join(work, 'packed');
+let bad = 0;
+const fail = (text) => (bad++, console.error(`✗ ${text}`));
+const run = (command, cwd) => {
+  try {
+    return execFileSync(command, { cwd, encoding: 'utf8', shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (error) {
+    fail(`${command}\n${error.stdout}${error.stderr}`);
+    return '';
+  }
+};
+// The version of package.json, also when pnpm is not installed.
+const pnpm = process.env.npm_config_user_agent?.startsWith('pnpm') ? 'pnpm' : `npx -y ${JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).packageManager}`;
+
+try {
+  mkdirSync(app);
+  run(`${pnpm} --filter "./packages/*" pack --pack-destination "${packed}"`, root);
+  const files = {};
+  for (const file of readdirSync(packed)) {
+    const path = join(packed, file);
+    const dir = join(work, file.replace('.tgz', ''));
+    mkdirSync(dir);
+    // Relative paths: GNU tar takes the "C:" of Windows for a server.
+    run(`tar -xzf "../packed/${file}"`, dir);
+    const manifest = readFileSync(join(dir, 'package/package.json'), 'utf8');
+    const { name } = JSON.parse(manifest);
+    files[name] = path;
+    if (manifest.includes('"workspace:')) fail(`${name} has "workspace:" and could not be installed`);
+    for (const needed of ['LICENSE', 'README.md', 'dist']) if (!readdirSync(join(dir, 'package')).includes(needed)) fail(`${name} has no ${needed}`);
+    run(`npx publint "${join(dir, 'package')}" --strict`, root);
+    // Only modules, on purpose: require() of ESM works since Node 20.19.
+    run(`npx attw "${path}" --profile esm-only --no-emoji --format ascii`, root);
+    console.log(`✓ ${name}, ${(readFileSync(path).length / 1024).toFixed(1)} kB`);
+  }
+
+  // Every function of the geometry must be able to run on the UI thread of Reanimated.
+  for (const code of readFileSync(join(root, 'packages/fold/dist/index.js'), 'utf8').split(/^function /m).slice(1))
+    if (!/^\w+\([^)]*\) \{\s*"worklet";/.test(code)) fail(`@foliflip/fold: ${/^\w+/.exec(code)[0]} is not a worklet`);
+
+  for (const [name, it] of Object.entries(await import(new URL('../packages/fold/dist/index.js', import.meta.url))))
+    if (typeof it === 'function' && !/\{\s*["']worklet["'];/.test(String(it))) fail(`@foliflip/fold: ${name} is not a worklet`);
+  // Next.js needs it to use the component from the server.
+  if (!/^['"]use client['"]/.test(readFileSync(join(root, 'packages/react/dist/index.js'), 'utf8'))) fail('@foliflip/react lost "use client"');
+
+  const overrides = Object.fromEntries(Object.entries(files).map(([name, path]) => [name, `file:${path.replaceAll('\\', '/')}`]));
+  const version = (name) => JSON.parse(readFileSync(join(root, 'node_modules', name, 'package.json'), 'utf8')).version;
+  writeFileSync(join(app, 'package.json'), JSON.stringify({ private: true, type: 'module', dependencies: { ...overrides, react: '^19.0.0', 'react-dom': '^19.0.0', 'pdfjs-dist': '^6.5.0' }, devDependencies: { typescript: version('typescript'), '@types/react': '^19.0.0' } }));
+  writeFileSync(join(app, 'pnpm-workspace.yaml'), `packages: []\noverrides:\n${Object.entries(overrides).map(([name, path]) => `  '${name}': '${path}'\n`).join('')}`);
+  run(`${pnpm} install --prefer-offline --ignore-scripts`, app);
+  writeFileSync(
+    join(app, 'page.tsx'),
+    `import { createFlipBook, parseBook, type Book } from 'foliflip';
+import { hotspots } from 'foliflip/hotspots';
+import { zoom } from 'foliflip/zoom';
+import 'foliflip/style.css';
+import { fold } from '@foliflip/fold';
+import { openPdf } from '@foliflip/pdf';
+import { FlipBook } from '@foliflip/react';
+
+export const book: Book = parseBook({});
+export const viewer = createFlipBook(document.body, { book, plugins: [zoom(), hotspots()] });
+export const pdf = openPdf('a.pdf', { workerSrc: '', assetsUrl: '' });
+export const x: number = fold(1, 1, 1, 0, 0, 1).t;
+export const page = <FlipBook book={book} />;
+`,
+  );
+  for (const resolution of ['bundler', 'nodenext'])
+    run(`npx tsc --noEmit --strict --jsx react-jsx --target es2022 --lib es2022,dom,dom.iterable --module ${resolution === 'bundler' ? 'esnext' : 'nodenext'} --moduleResolution ${resolution} page.tsx`, app);
+  // A server imports them without a browser.
+  writeFileSync(
+    join(app, 'server.mjs'),
+    `import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
+import { FlipBook } from '@foliflip/react';
+await Promise.all(['foliflip', 'foliflip/zoom', 'foliflip/hotspots', '@foliflip/fold', '@foliflip/fold/book', '@foliflip/pdf'].map((it) => import(it)));
+const html = renderToString(createElement(FlipBook, { pageCount: 2, renderPage: (i) => 'Page number ' + i }));
+if (!html.includes('Page number 1')) throw new Error('the server sent no pages: ' + html);
+`,
+  );
+  run('node server.mjs', app);
+  if (!bad) console.log('✓ installed, compiled and rendered in an empty project');
+} finally {
+  rmSync(work, { recursive: true, force: true, maxRetries: 3 });
+}
+process.exit(bad ? 1 : 0);

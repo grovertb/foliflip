@@ -1,0 +1,33 @@
+.foliflip { display: flex; flex-direction: column; width: 100%; height: 100%; contain: strict; outline-offset: -3px; }
+.foliflip:focus-visible, .ff-button:focus-visible, .ff-hotspot:focus-visible { outline: 3px solid var(--ff-focus, #075); }
+.ff-hotspot:focus-visible { box-shadow: inset 0 0 0 5px #fff; }
+.ff-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; overflow: clip; }
+.ff-book { position: relative; height: var(--ff-h); touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
+.ff-book :is(input, textarea, [contenteditable]) { user-select: text; -webkit-user-select: text; }
+.ff-page, .ff-under, .ff-over { position: absolute; left: 0; top: 0; width: var(--ff-w); height: var(--ff-h); transform-origin: 0 0; }
+.ff-page { background: var(--ff-paper, #fdfcf8); color: var(--ff-ink, #1d1d1b); overflow: hidden; box-shadow: 0 0 0 .5px #0002; }
+.ff-content, .ff-box img { width: 100%; height: 100%; }
+.ff-content { container-type: size; }
+.ff-turning .ff-page, .ff-box img { pointer-events: none; }
+/* Books made of images */
+.ff-box, .ff-box img { position: absolute; }
+.ff-loading { opacity: 0; }
+/* Shade of the spine */
+.ff-page:not(.ff-paper)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(270deg, #0003, #0000 7%); }
+.ff-page.ff-right::after { background: linear-gradient(90deg, #0003, #0000 7%); }
+.ff-paper { z-index: 5; visibility: hidden; }
+.ff-under, .ff-over { pointer-events: none; visibility: hidden; }
+.ff-under { z-index: 2; overflow: hidden; }
+.ff-over { z-index: 6; }
+.ff-shade { position: absolute; left: 0; top: calc(-1 * (var(--ff-w) + var(--ff-h))); width: calc(var(--ff-w) * .4); height: calc(2 * (var(--ff-w) + var(--ff-h))); transform-origin: 0 50%; background: linear-gradient(90deg, #0009, #0003 30%, #0000); }
+.ff-over .ff-shade { background: linear-gradient(90deg, #0000 0, #0003 3%, #fff8 14%, #0001 45%, #0000); }
+.ff-controls { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px; touch-action: manipulation; }
+.ff-button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+@media (hover: hover) { .ff-button:hover { background: #8883; } }
+.ff-button[aria-disabled=true] { opacity: .35; }
+.ff-button svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+[dir=rtl] > .ff-button svg { transform: scaleX(-1); }
+.ff-status { min-width: min(11em, 100% - 224px); text-align: center; font-variant-numeric: tabular-nums; }
+/* Only for screen readers: the text of a page, and its number when there are no buttons. */
+.ff-text, .ff-bare .ff-controls { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ff-bare .ff-button { display: none; }
