@@ -2,7 +2,7 @@ import { createRef, useState } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FlipBook, type Book, type FlipBookController, type FlipBookProps } from '../src/index.tsx';
-import { play } from './native.tsx';
+import { Platform, play, said } from './native.tsx';
 
 beforeAll(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -15,7 +15,7 @@ const book: Book = {
   title: 'Tools',
   pages: Array.from({ length: 12 }, (_, i) => ({
     id: `p${i + 1}`, width: 1000, height: 1400, alt: `Drills ${i + 1}`,
-    images: [{ width: 320, src: `${i + 1}-320.webp` }, { width: 1080, src: `${i + 1}-1080.webp` }],
+    images: [{ width: 320, src: `${i + 1}-320.webp` }, { width: 1080, src: `${i + 1}-1080.webp` }, { width: 2160, src: `${i + 1}-2160.webp`, use: 'zoom' }],
     hotspots: i ? undefined : [
       { id: 'jump', label: 'Go to page 9', x: 0, y: 0, w: 0.5, h: 0.5, href: '#p9' },
       { id: 'link', label: 'Shop', x: 0.5, y: 0, w: 0.5, h: 0.5, href: 'shop?id=1' },
@@ -33,7 +33,9 @@ function open(props: FlipBookProps, width = 348) {
     ...props,
   };
   let tree!: ReactTestRenderer;
-  act(() => void (tree = create(<FlipBook ref={ref} {...all} />)));
+  // The stage starts 10 points to the right and 20 down.
+  const createNodeMock = () => ({ measure: (tell: (...box: number[]) => void) => tell(0, 0, width, 700, 10, 20) });
+  act(() => void (tree = create(<FlipBook ref={ref} {...all} />, { createNodeMock })));
   const resize = (width: number) => act(() => tree.root.findAll((n) => is(n, 'View') && n.props.onLayout)[0]!.props.onLayout({ nativeEvent: { layout: { width, height: 700 } } }));
   resize(width);
   const by = (label: string) => tree.root.find((n) => is(n, 'Pressable') && n.props.accessibilityLabel === label);
@@ -143,6 +145,82 @@ describe('FlipBook', () => {
     const v = open(live({ initialPageIndex: 3 }), 1200);
     const shown = v.tree.root.findAll((n) => is(n, 'Animated.View') && n.props.importantForAccessibility === 'auto');
     expect(shown.flatMap((n) => n.findAll((c) => is(c, 'b'))).map((n) => n.children[0])).toEqual(['#3', '#4']);
+  });
+  it('enlarges with the buttons, that say when they reach their limit', () => {
+    const v = open(live({ labels: { zoomIn: 'Acercar' } }));
+    const off = () => ['Zoom out', 'Acercar'].map((label) => v.by(label).props.accessibilityState.disabled);
+    expect(off()).toEqual([true, false]);
+    v.press('Acercar');
+    v.wait();
+    expect(off()).toEqual([false, false]);
+    v.press('Acercar');
+    v.wait();
+    expect(off()).toEqual([false, true]);
+    v.press('Next page');
+    v.wait();
+    expect([off(), v.ref.current!.pageIndex]).toEqual([[true, false], 1]);
+    v.update({ zoom: false });
+    expect(v.tree.root.findAll((n) => is(n, 'Pressable'))).toHaveLength(2);
+  });
+  it('goes back to the normal size when the zoom is turned off', () => {
+    const v = open(live());
+    v.press('Zoom in');
+    v.wait();
+    v.update({ zoom: false });
+    v.wait();
+    v.update({ zoom: true });
+    expect(v.by('Zoom out').props.accessibilityState).toEqual({ disabled: true });
+  });
+  it('asks for the largest image of the enlarged page only, over the normal one, and lets it go', () => {
+    const errors: number[] = [];
+    const v = open({ book, onError: (e) => errors.push(e.pageIndex) });
+    const large = () => v.tree.root.findAll((n) => is(n, 'Image') && n.props.source.uri.includes('2160'));
+    expect(large()).toEqual([]);
+    v.press('Zoom in');
+    v.wait();
+    expect(large().map((n) => n.props.source.uri)).toEqual(['1-2160.webp']);
+    // Its view has the size of the image, to be decoded whole: 2160 pixels at 3 for each point.
+    const box = v.tree.root.findAll((n) => is(n, 'View') && n.props.style?.[1]?.width === 720)[0]!;
+    expect(box.props.style[1]).toMatchObject({ height: 1008, transform: [{ scale: 300 / 720 }] });
+    large()[0]!.props.onError();
+    expect(errors).toEqual([0]);
+    expect(v.tree.root.findAll((n) => is(n, 'Image') && n.props.source.uri === '1-1080.webp')).toHaveLength(1);
+    v.press('Zoom out');
+    v.wait();
+    expect(large()).toEqual([]);
+  });
+  it('enlarges with a double tap on the paper, but not with tapToTurn', () => {
+    const v = open(live());
+    const stage = () => v.tree.root.findAll((n) => is(n, 'View') && n.props.onLayout)[0]!.props;
+    const tap = (timestamp: number) => act(() => {
+      const at = (time: number) => ({ nativeEvent: { pageX: 110, pageY: 220, timestamp: time } });
+      stage().onResponderGrant(at(timestamp));
+      stage().onResponderRelease(at(timestamp + 50));
+    });
+    const reduced = () => v.by('Zoom out').props.accessibilityState.disabled;
+    expect(stage().onStartShouldSetResponder()).toBe(true);
+    tap(1000);
+    tap(2000);
+    expect(reduced()).toBe(true);
+    tap(2200);
+    v.wait();
+    expect(reduced()).toBe(false);
+    v.update({ tapToTurn: true });
+    expect(stage().onStartShouldSetResponder()).toBe(false);
+  });
+  it('announces on iOS the page that was asked for, once', () => {
+    said.length = 0;
+    const v = open(live());
+    v.press('Next page');
+    v.wait();
+    expect(said).toEqual([]); // Android has its live region
+    Platform.OS = 'ios';
+    v.press('Next page');
+    v.wait();
+    act(() => v.ref.current!.goTo(9, { animate: false }));
+    v.resize(1200); // nobody asked for this one
+    Platform.OS = 'android';
+    expect(said).toEqual(['Page 3 of 300', 'Page 10 of 300']);
   });
   it('rejects bad options', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});

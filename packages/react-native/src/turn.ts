@@ -4,8 +4,10 @@ import { Gesture } from 'react-native-gesture-handler';
 import { ReduceMotion, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { cornerAt, FLICK, gripY, stepOf, turns } from './gesture.ts';
-import { canGo, clampPage, first, second, shiftOf, spineX, spreadOf, type Layout } from './layout.ts';
+import { canGo, clampPage, first, pagesOf, second, shiftOf, spineX, spreadOf, type Layout } from './layout.ts';
+import type { Room } from './lens.ts';
 import { cutOf } from './pose.ts';
+import { useZoom, type ZoomEvents } from './zoom.ts';
 
 // Same values as the web viewer.
 const OMEGA = 12; // critically damped: 99 % of the way in 0.55 s
@@ -13,12 +15,20 @@ const FOLLOW = 0.039; // seconds the paper takes to catch up with the finger
 const TURN = 0.8; // seconds of an automatic turn
 
 /** What React hears about. Always the same functions. */
-export interface TurnEvents {
+export interface TurnEvents extends ZoomEvents {
   start: (from: number, to: number) => void;
-  /** `to` is the page the turn led to, also when the sheet went back. */
-  land: (index: number, completed: boolean, to: number) => void;
+  /** `to` is the page the turn led to, also when the sheet went back. `asked`: by a button or the app, not by a finger. */
+  land: (index: number, completed: boolean, to: number, asked: boolean) => void;
   /** The page changed without a turn. */
-  move: (index: number) => void;
+  move: (index: number, asked: boolean) => void;
+}
+
+interface TurnSettings {
+  drag: boolean;
+  reduced: boolean;
+  zoom: boolean;
+  /** The finger moves the book instead of turning its pages. */
+  enlarged: boolean;
 }
 
 const FINGER = {
@@ -36,7 +46,7 @@ const FINGER = {
 };
 
 /** The whole turn runs on the UI thread, also which page is open. React is told when it starts and when it lands. */
-export function useTurn(initialLayout: Layout, initialIndex: number, drag: boolean, reduced: boolean, on: TurnEvents) {
+export function useTurn(initialLayout: Layout, initialIndex: number, { drag, reduced, zoom, enlarged }: TurnSettings, on: TurnEvents) {
   const layout = useSharedValue(initialLayout);
   const index = useSharedValue(initialIndex);
   const calm = useSharedValue(reduced);
@@ -44,7 +54,7 @@ export function useTurn(initialLayout: Layout, initialIndex: number, drag: boole
   /** Direction of the turn, or of the last one. */
   const forward = useSharedValue(true);
   /** Position and page it leads to, side of the sheet in the air, and height where it is grabbed. */
-  const plan = useSharedValue({ to: 0, page: 0, dir: 1 as 1 | -1, start: 0, gy: 0 });
+  const plan = useSharedValue({ to: 0, page: 0, dir: 1 as 1 | -1, start: 0, gy: 0, asked: false });
   /** Where it lands if nothing else happens. */
   const commit = useSharedValue(false);
   const x = useSharedValue(0);
@@ -52,6 +62,7 @@ export function useTurn(initialLayout: Layout, initialIndex: number, drag: boole
   const finger = useSharedValue(FINGER);
   const run = useSharedValue(0);
   const opacity = useSharedValue(1);
+  const { lens, actions: lensActions } = useZoom({ layout, index, turning, calm }, on);
 
   const sheet = useDerivedValue(() => {
     const { W, H } = layout.value;
@@ -85,7 +96,8 @@ export function useTurn(initialLayout: Layout, initialIndex: number, drag: boole
       if (!turning.value) return;
       if (commit.value) index.value = plan.value.page;
       turning.value = false;
-      scheduleOnRN(onLand, index.value, commit.value, plan.value.page);
+      scheduleOnRN(onLand, index.value, commit.value, plan.value.page, plan.value.asked);
+      lensActions.landed();
     };
 
     /** Lands it because the app asked for something. The finger that is down does not take the next sheet. */
@@ -118,13 +130,15 @@ export function useTurn(initialLayout: Layout, initialIndex: number, drag: boole
       // Alone, the sheet always turns on the same spine: going back, it returns from past it.
       const dir = (L.double && !isForward ? -L.side : L.side) as 1 | -1;
       const start = (L.double || isForward ? dir : -dir) * L.W;
-      plan.value = { to, page, dir, start, gy };
+      // Only what is asked for commits from the start.
+      plan.value = { to, page, dir, start, gy, asked: commits };
       forward.value = isForward;
       commit.value = commits;
       x.value = start;
       y.value = gy;
       turning.value = true;
       scheduleOnRN(onStart, (first(L, pos) ?? second(L, pos))!, page);
+      lensActions.reset(true);
     };
 
     const beginStep = (step: number, gy: number, commits: boolean) => {
@@ -238,8 +252,9 @@ export function useTurn(initialLayout: Layout, initialIndex: number, drag: boole
       const page = clampPage(target, L.count);
       const to = spreadOf(L, page);
       if (to === here() || !L.W || !animate) {
+        if (to !== here()) lensActions.reset(false);
         index.value = page;
-        scheduleOnRN(onMove, page);
+        scheduleOnRN(onMove, page, true);
         return;
       }
       begin(to, L.H, page, true);
@@ -267,22 +282,25 @@ export function useTurn(initialLayout: Layout, initialIndex: number, drag: boole
     };
 
     /** Another size or another book: a sheet in the air lands first, and the page is kept. */
-    const relayout = (next: Layout, asked: number) => {
+    const relayout = (next: Layout, room: Room, asked: number) => {
       'worklet';
       interrupt();
+      const open = pagesOf(layout.value, here()).join();
       // Until there are pages, the one asked for is only known by React.
       if (!layout.value.count) index.value = asked;
       layout.value = next;
-      if (!next.count) return;
-      const page = clampPage(index.value, next.count);
-      if (page === index.value) return;
-      index.value = page;
-      scheduleOnRN(onMove, page);
+      const page = next.count ? clampPage(index.value, next.count) : index.value;
+      if (page !== index.value) {
+        index.value = page;
+        scheduleOnRN(onMove, page, false);
+      }
+      lensActions.resize(room, pagesOf(next, here()).join() === open);
     };
 
     const stop = () => {
       'worklet';
       run.value += 1;
+      lensActions.stop();
     };
 
     const down = (px: number, py: number) => {
@@ -320,22 +338,76 @@ export function useTurn(initialLayout: Layout, initialIndex: number, drag: boole
       finger.value = { ...finger.value, open: false };
     };
 
-    return { goTo, advance, relayout, stop, down, move, up, cancel };
+    const zoomStep = (way: 1 | -1) => {
+      'worklet';
+      cancel();
+      lensActions.step(way);
+    };
+
+    const zoomAt = (px: number, py: number) => {
+      'worklet';
+      cancel();
+      lensActions.toggle(px, py);
+    };
+
+    return { goTo, advance, relayout, stop, down, move, up, cancel, zoomStep, zoomAt, unzoom: lensActions.reset };
   }, []);
 
   useEffect(() => () => scheduleOnUI(actions.stop), [actions]);
 
-  const gesture = useMemo(() => {
+  const gestures = useMemo(() => {
     const { down, move, up, cancel } = actions;
-    return Gesture.Pan()
-      .enabled(drag)
+    const pinch = Gesture.Pinch()
+      .enabled(zoom)
+      .onStart((e) => {
+        'worklet';
+        cancel(); // the sheet in the hand goes back
+        lensActions.take('pinch', e.numberOfPointers, e.focalX, e.focalY, e.scale);
+      })
+      .onUpdate((e) => {
+        'worklet';
+        lensActions.move('pinch', e.numberOfPointers, e.focalX, e.focalY, e.scale);
+      })
+      .onFinalize(() => {
+        'worklet';
+        lensActions.leave('pinch', 0, 0);
+      });
+    const pan = Gesture.Pan()
+      .enabled(zoom && enlarged)
+      .maxPointers(1)
+      .minDistance(8)
+      .onBegin(() => {
+        'worklet';
+        lensActions.touch();
+      })
+      .onStart((e) => {
+        'worklet';
+        lensActions.take('pan', 1, e.x, e.y, 1);
+      })
+      .onUpdate((e) => {
+        'worklet';
+        lensActions.move('pan', 1, e.x, e.y, 1);
+      })
+      .onEnd((e, success) => {
+        'worklet';
+        if (success) lensActions.leave('pan', e.velocityX, e.velocityY);
+      })
+      .onFinalize((_e, success) => {
+        'worklet';
+        if (!success) lensActions.untouch();
+      });
+    const turn = Gesture.Pan()
+      .enabled(drag && !enlarged)
       .maxPointers(1)
       // A tap that slips up or down is still a tap. With manualActivation() quick swipes are lost.
       .activeOffsetX([-8, 8])
       .activeOffsetY([-16, 16])
+      // On iOS the drag would not let the pinch begin.
+      .simultaneousWithExternalGesture(pinch)
       .onBegin((e) => {
         'worklet';
-        down(e.x, e.y);
+        const at = lensActions.normal(e.x, e.y);
+        if (at) down(at[0], at[1]);
       })
       .onStart((e) => {
         'worklet';
@@ -353,9 +425,10 @@ export function useTurn(initialLayout: Layout, initialIndex: number, drag: boole
         'worklet';
         cancel();
       });
-  }, [actions, drag]);
+    return { turn, zoom: Gesture.Simultaneous(pinch, pan) };
+  }, [actions, lensActions, drag, zoom, enlarged]);
 
-  return { layout, index, turning, forward, plan, flat, cut, shift, opacity, gesture, actions };
+  return { layout, index, turning, forward, plan, flat, cut, shift, opacity, lens, gestures, actions };
 }
 
 export type Turn = ReturnType<typeof useTurn>;

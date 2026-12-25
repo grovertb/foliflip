@@ -2,22 +2,25 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Layout } from '../src/layout.ts';
 import { useTurn } from '../src/turn.ts';
-import { pending, play, type Pan } from './native.tsx';
+import { pending, play, type Hand } from './native.tsx';
 
 // The hooks run once, outside of a component.
 vi.mock('react', async (load) => ({ ...(await load<object>()), useEffect: () => {}, useMemo: (make: () => unknown) => make(), useRef: (current: unknown) => ({ current }) }));
 
 const single: Layout = { W: 300, H: 420, double: false, side: 1, lead: 1, count: 8 };
 const double: Layout = { ...single, double: true };
+const room = { width: 700, height: 440 };
 
 function open(layout: Layout, index = 0, reduced = false) {
   const log: string[] = [];
-  const turn = useTurn(layout, index, true, reduced, {
+  const turn = useTurn(layout, index, { drag: true, reduced, zoom: true, enlarged: false }, {
     start: (from, to) => log.push(`start ${from} ${to}`),
     land: (i, completed) => log.push(`land ${i} ${completed}`),
     move: (i) => log.push(`move ${i}`),
+    aim: () => {},
+    sharpen: () => {},
   });
-  const pan = turn.gesture as unknown as Pan;
+  const pan = turn.gestures.turn as unknown as Hand;
   const at = { x: 0, y: 0 };
   const finger = {
     down: (x: number, y: number) => pan.onBegin(Object.assign(at, { x, y })),
@@ -166,15 +169,15 @@ describe('what the app asks for', () => {
   });
   it('keeps the page when the size changes, and lands the sheet in the air', () => {
     const { turn, log, index, finger } = open(single, 3);
-    turn.actions.relayout(double, 3);
+    turn.actions.relayout(double, room, 3);
     expect(index()).toBe(3);
     turn.actions.advance(1, true);
     play(0.1);
-    turn.actions.relayout(single, 0);
+    turn.actions.relayout(single, room, 0);
     expect(index()).toBe(5);
     finger.down(280, 400);
     finger.drag(-100);
-    turn.actions.relayout({ ...single, count: 4 }, 0);
+    turn.actions.relayout({ ...single, count: 4 }, room, 0);
     finger.drag(-100);
     finger.up();
     play(1);
@@ -184,7 +187,7 @@ describe('what the app asks for', () => {
   it('starts at the page asked for while the book was loading', () => {
     const { turn, index } = open({ ...single, count: 0 });
     turn.actions.goTo(2, true);
-    turn.actions.relayout(single, 5);
+    turn.actions.relayout(single, room, 5);
     expect(index()).toBe(5);
   });
 });

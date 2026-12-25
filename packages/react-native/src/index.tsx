@@ -1,5 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { I18nManager, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, I18nManager, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedProps, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
@@ -8,6 +8,7 @@ import { BookPageView } from './book-page.tsx';
 import { Controls } from './controls.tsx';
 import { jumpOf } from './images.ts';
 import { canGo, clampPage, mountedPages, pageSize, pagesOf, shiftOf, spreadOf, type Layout } from './layout.ts';
+import { isDouble, isTap, type Touch } from './lens.ts';
 import { Flap, Sheet } from './sheet.tsx';
 import { useTurn, type TurnEvents } from './turn.ts';
 import type { FlipBookController, FlipBookProps, Labels } from './types.ts';
@@ -22,12 +23,14 @@ const LABELS: Labels = {
   book: 'Book',
   previous: 'Previous page',
   next: 'Next page',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
   pages: (n, total) => (n.length > 1 ? `Pages ${n[0]} and ${n[1]} of ${total}` : `Page ${n[0] ?? 0} of ${total}`),
 };
 
 /** Page-flip viewer. Needs a GestureHandlerRootView above it, and a height. */
 export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBookController> }) {
-  const { baseUrl, spread = 'auto', renderPage, renderImage, tapToTurn = false } = props;
+  const { baseUrl, spread = 'auto', renderPage, renderImage, tapToTurn = false, zoom = true } = props;
   const book = useMemo(() => props.book && parseBook(props.book), [props.book]);
   // Without a book or a number of pages, it may still be loading.
   const count = book ? book.pages.length : (props.pageCount ?? 0);
@@ -48,23 +51,33 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
   const [ahead, setAhead] = useState<{ page: number; animate: boolean } | null>(null);
   /** Turns asked for before that one leaves, to keep the order. Null when none is about to leave. */
   const waiting = useRef<(() => void)[] | null>(null);
+  /** The scale it goes to, and the page that needs its sharpest image. */
+  const [scale, setScale] = useState(1);
+  const [sharp, setSharp] = useState<number | null>(null);
+  const enlarged = scale > 1;
 
   /** What the events and the methods read, always up to date. */
-  const now = useRef({ props, layout, index });
+  const text = { ...LABELS, ...(book && { book: book.title }), ...props.labels };
+  const now = useRef({ props, layout, index, text });
   const reported = useRef(`${index},`);
   const pages = useRef<ComponentRef<typeof View>>(null);
   const grabbed = useRef(0);
+  const stage = useRef<ComponentRef<typeof View>>(null);
+  const press = useRef<Touch | null>(null);
+  const tapped = useRef<Touch | null>(null);
 
-  /** Tells the app when the page changes, but not about the first one. */
-  const report = () => {
-    const { props, layout, index } = now.current;
+  /** Tells the app when the page changes, but not about the first one. The live region of the page number is only for Android. */
+  const report = (asked = false) => {
+    const { props, layout, index, text } = now.current;
     if (!layout.W || !layout.count) return;
     const visiblePages = pagesOf(layout, spreadOf(layout, index));
     const key = [index, ...visiblePages].join();
     if (key === reported.current) return;
     const initial = reported.current === `${index},`;
     reported.current = key;
-    if (!initial) props.onPageChange?.({ pageIndex: index, visiblePages });
+    if (initial) return;
+    if (asked && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text.pages(visiblePages.map((i) => i + 1), layout.count));
+    props.onPageChange?.({ pageIndex: index, visiblePages });
   };
   const [events] = useState<TurnEvents>(() => {
     const arrive = (index: number, to: number) => {
@@ -75,30 +88,35 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     };
     return {
       start: (from, to) => now.current.props.onTurnStart?.({ from, to }),
-      land(index, completed, to) {
+      land(index, completed, to, asked) {
         arrive(index, to);
         now.current.props.onTurnEnd?.({ pageIndex: index, completed });
-        report();
+        report(asked);
       },
-      move(index) {
+      move(index, asked) {
         arrive(index, index);
-        report();
+        report(asked);
       },
+      aim: setScale,
+      sharpen: setSharp,
     };
   });
 
   const system = useReducedMotion();
   const reduced = props.motion === 'reduced' || (props.motion !== 'full' && system);
-  const turn = useTurn(layout, index, props.drag !== false, reduced, events);
+  const turn = useTurn(layout, index, { drag: props.drag !== false, reduced, zoom, enlarged }, events);
   const { actions } = turn;
 
   useLayoutEffect(() => {
-    now.current = { props, layout, index };
+    now.current = { props, layout, index, text };
   });
   useLayoutEffect(() => {
-    scheduleOnUI(actions.relayout, layout, now.current.index);
+    scheduleOnUI(actions.relayout, layout, box, now.current.index);
     report();
   }, [actions, layout]);
+  useLayoutEffect(() => {
+    if (!zoom) scheduleOnUI(actions.unzoom, true);
+  }, [actions, zoom]);
   useLayoutEffect(() => {
     if (!ahead) return;
     scheduleOnUI(actions.goTo, ahead.page, ahead.animate);
@@ -156,38 +174,64 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     pages.current?.measure((_x, _y, width, _height, left) => advance((pageX > left + width / 2 + shiftOf(layout, pos) ? side : -side) as 1 | -1));
   };
 
+  const touchAt = ({ nativeEvent: { pageX: x, pageY: y, timestamp: time } }: GestureResponderEvent): Touch => ({ x, y, time: Number(time) });
+  /** A tap that no button of a page took. */
+  const tapPaper = (e: GestureResponderEvent) => {
+    const at = touchAt(e);
+    const last = tapped.current;
+    tapped.current = press.current && isTap(press.current, at) ? at : null;
+    if (!last || !tapped.current || !isDouble(last, at)) return;
+    tapped.current = null;
+    stage.current?.measure((_x, _y, _width, _height, left, top) => scheduleOnUI(actions.zoomAt, at.x - left, at.y - top));
+  };
+
   // What the pages hold answers only while the sheet lies still.
   const still = useAnimatedProps(() => ({ pointerEvents: turn.turning.value ? ('none' as const) : ('box-none' as const) }));
+  const lens = useAnimatedStyle(() => {
+    const [scale, translateX, translateY] = turn.lens.value;
+    return { transform: [{ translateX }, { translateY }, { scale }] };
+  });
   const moved = useAnimatedStyle(() => ({ opacity: turn.opacity.value, transform: [{ translateX: turn.shift.value }] }));
 
-  const text = { ...LABELS, ...(book && { book: book.title }), ...props.labels };
   return (
     <View style={[styles.root, props.style]}>
-      <View style={styles.stage} onLayout={measure}>
-        {layout.W > 0 && count > 0 && (
-          <GestureDetector gesture={turn.gesture}>
-            <View
-              ref={pages}
-              collapsable={false}
-              style={{ width: layout.W * (layout.double ? 2 : 1), height: layout.H }}
-              // The buttons of a page are asked first, so a tap on them does not turn it.
-              onStartShouldSetResponder={() => tapToTurn}
-              onResponderGrant={(e) => void (grabbed.current = e.nativeEvent.pageX)}
-              onResponderRelease={tap}>
-              <Animated.View animatedProps={still} style={[StyleSheet.absoluteFill, moved]}>
-                {mountedPages(layout, pos, ahead && spreadOf(layout, ahead.page)).map((i) => (
-                  <Sheet key={i} index={i} layout={layout} turn={turn} current={visible.includes(i)}>
-                    {book
-                      ? <BookPageView book={book} index={i} W={layout.W} base={baseUrl} renderImage={renderImage} onHotspot={tapHotspot} onError={failed} />
-                      : <View style={styles.content}>{renderPage?.(i)}</View>}
-                  </Sheet>
-                ))}
-                <Flap layout={layout} turn={turn} />
-              </Animated.View>
-            </View>
-          </GestureDetector>
-        )}
-      </View>
+      <GestureDetector gesture={turn.gestures.zoom}>
+        <View
+          ref={stage}
+          collapsable={false}
+          style={styles.stage}
+          onLayout={measure}
+          // After the buttons of the pages, that never wait for a second tap.
+          onStartShouldSetResponder={() => zoom && !tapToTurn}
+          onResponderGrant={(e) => void (press.current = touchAt(e))}
+          onResponderRelease={tapPaper}>
+          <Animated.View style={[styles.lens, lens]}>
+            {layout.W > 0 && count > 0 && (
+              <GestureDetector gesture={turn.gestures.turn}>
+                <View
+                  ref={pages}
+                  collapsable={false}
+                  style={{ width: layout.W * (layout.double ? 2 : 1), height: layout.H }}
+                  // The buttons of a page are asked first, so a tap on them does not turn it.
+                  onStartShouldSetResponder={() => tapToTurn && !enlarged}
+                  onResponderGrant={(e) => void (grabbed.current = e.nativeEvent.pageX)}
+                  onResponderRelease={tap}>
+                  <Animated.View animatedProps={still} style={[StyleSheet.absoluteFill, moved]}>
+                    {mountedPages(layout, pos, ahead && spreadOf(layout, ahead.page)).map((i) => (
+                      <Sheet key={i} index={i} layout={layout} turn={turn} current={visible.includes(i)}>
+                        {book
+                          ? <BookPageView book={book} index={i} W={layout.W} base={baseUrl} sharp={sharp === i} renderImage={renderImage} onHotspot={tapHotspot} onError={failed} />
+                          : <View style={styles.content}>{renderPage?.(i)}</View>}
+                      </Sheet>
+                    ))}
+                    <Flap layout={layout} turn={turn} />
+                  </Animated.View>
+                </View>
+              </GestureDetector>
+            )}
+          </Animated.View>
+        </View>
+      </GestureDetector>
       {props.controls !== false && count > 0 && (
         <Controls
           name={text.book}
@@ -198,6 +242,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
           canPrev={canGo(layout, pos, -1)}
           canNext={canGo(layout, pos, 1)}
           advance={advance}
+          zoom={zoom ? { in: text.zoomIn, out: text.zoomOut, scale, step: (way) => scheduleOnUI(actions.zoomStep, way) } : null}
         />
       )}
     </View>
@@ -207,6 +252,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
 const styles = StyleSheet.create({
   root: { overflow: 'hidden' },
   // The book is laid out from left to right in every language, but not what the app draws in its pages.
-  stage: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', direction: 'ltr' },
+  stage: { flex: 1, minHeight: 0, overflow: 'hidden', direction: 'ltr' },
+  lens: { flex: 1, alignItems: 'center', justifyContent: 'center', transformOrigin: [0, 0, 0] },
   content: { width: '100%', height: '100%', direction: I18nManager.getConstants().isRTL ? 'rtl' : 'ltr' },
 });

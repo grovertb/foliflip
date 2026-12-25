@@ -8,6 +8,12 @@ export function pickImages(images: BookImage[] | undefined, width: number): [Boo
   return [low, good === low ? null : good];
 }
 
+/** The largest image of a page, or null when it is already shown. */
+export function largestImage(images: BookImage[] | undefined, shown: (BookImage | null)[]) {
+  const best = [...(images ?? [])].sort((a, b) => b.width - a.width)[0];
+  return best && !shown.includes(best) ? best : null;
+}
+
 /** Part of the sheet that a page covers. One with other proportions is centered, not stretched. */
 export function fitPage(page: BookPage, sheet: BookPage) {
   const ratio = page.width / page.height / (sheet.width / sheet.height);

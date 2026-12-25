@@ -37,6 +37,8 @@ export interface Labels {
   book: string;
   previous: string;
   next: string;
+  zoomIn: string;
+  zoomOut: string;
   /** Page numbers start at 1. Gets one number, or two when a pair is visible. */
   pages: (numbers: number[], total: number) => string;
 }
@@ -81,11 +83,13 @@ export interface FlipBookProps {
   cover?: boolean;
   /** Default: true. */
   drag?: boolean;
-  /** Turns the page with a tap on it. Default: false, because pages can have buttons. */
+  /** Pinch, double tap and two buttons, up to 4 times. Default: true. */
+  zoom?: boolean;
+  /** Turns the page with a tap on it. With it, a double tap does not zoom. Default: false, because pages can have buttons. */
   tapToTurn?: boolean;
   /** Default: "auto", which follows the setting of the phone. */
   motion?: 'auto' | 'full' | 'reduced';
-  /** Previous and next buttons. Default: true. */
+  /** Previous and next buttons, and the ones of the zoom. Default: true. */
   controls?: boolean;
   labels?: Partial<Labels>;
   /** Draws the images of a book with another component, such as the one of expo-image. */
