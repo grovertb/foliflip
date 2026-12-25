@@ -146,7 +146,10 @@ export function useZoom({ layout, index, turning, calm }: State, on: ZoomEvents)
     /** A finger is down: what was still moving stops there. */
     const touch = () => {
       'worklet';
-      if (!grip.value) run.value += 1;
+      if (grip.value) return; // another finger already holds the book
+      // On its way back to 1, it gets there at once.
+      if (goal.value[0] === 1) put(HOME);
+      else run.value += 1;
       touched.value = run.value;
     };
 

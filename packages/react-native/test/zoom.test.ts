@@ -72,6 +72,18 @@ describe('pinching', () => {
       expect(v.lens()).toEqual([3, before[1]! - 20, before[2]! - 10]);
     }
   });
+  it('goes on when a lifted finger comes back', () => {
+    const v = open();
+    v.zoomIn();
+    v.pinch.onStart(v.two(1, 150));
+    v.pinch.onUpdate(v.two(1, 150, 350, 1));
+    // The new finger is one too many for the pan, that begins and fails at once.
+    v.pinch.onUpdate(v.two(1, 150));
+    v.pan.onBegin({ x: 100, y: 300 });
+    v.pan.onFinalize({}, false);
+    v.pinch.onUpdate(v.two(1.4, 150));
+    expect(v.lens()[0]).toBe(3.5);
+  });
   it('gives back the sheet in the hand', () => {
     const v = open();
     v.finger.onBegin({ x: 280, y: 200 });
@@ -143,6 +155,16 @@ describe('one finger', () => {
     v.finger.onFinalize({});
     play(1);
     expect(v.log).toEqual(['start 0 1', 'land 1 true']);
+  });
+  it('that touches the book on its way back to 1 does not leave it halfway', () => {
+    const v = open();
+    v.zoomIn();
+    v.turn.actions.zoomStep(-1);
+    play(0.05);
+    v.pan.onBegin({ x: 100, y: 100 }); // React has not turned the pan off yet
+    v.pan.onFinalize({}, false);
+    play(0.5);
+    expect([v.lens(), v.told.scale]).toEqual([[1, 0, 0], 1]);
   });
   it('a button pressed while a finger is down is obeyed', () => {
     const v = open();
