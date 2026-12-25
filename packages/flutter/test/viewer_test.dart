@@ -341,7 +341,7 @@ void main() {
     expect(
       status,
       containsSemantics(
-        isLiveRegion: true,
+        isSlider: true,
         hasIncreaseAction: true,
         hasDecreaseAction: true,
         increasedValue: 'Pages 4 and 5 of 8',
@@ -366,6 +366,97 @@ void main() {
     await t.pump();
     expect(find.semantics.byLabel('Next page'), findsNothing);
     expect(find.semantics.byValue('Page 8 of 8'), findsOne);
+    semantics.dispose();
+  });
+
+  /// What changed for the screen reader: announced, or in a live region.
+  List<String> spoken(WidgetTester t) => [
+    for (final said in t.takeAnnouncements()) said.message,
+    for (final node
+        in find.semantics
+            .byPredicate((n) => n.flagsCollection.isLiveRegion)
+            .evaluate())
+      node.label,
+  ];
+
+  for (final announces in [true, false]) {
+    final how = announces ? 'an announcement' : 'a live region';
+    testWidgets('a new page is told with $how', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(supportsAnnounce: announces);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final semantics = t.ensureSemantics();
+      await open(t, pagesOf(8, controller: controller));
+      expect(spoken(t), isEmpty, reason: 'the first page is not news');
+      controller.next();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(spoken(t), isEmpty, reason: 'it has not landed');
+      await t.pumpAndSettle();
+      expect(spoken(t), ['Page 2 of 8']);
+      final status = find.semantics.byValue('Page 2 of 8');
+      expect(status, containsSemantics(label: '', isLiveRegion: false));
+      // The screen reader already reads the new value here.
+      t.semantics.increase(status);
+      await t.pumpAndSettle();
+      expect(controller.pageIndex, 2);
+      expect(spoken(t), isEmpty);
+      controller.prev();
+      await t.pumpAndSettle();
+      expect(spoken(t), ['Page 2 of 8']);
+      // Without moving, there is nothing to say.
+      controller.goTo(1);
+      await t.pumpAndSettle();
+      expect(spoken(t), announces ? isEmpty : ['Page 2 of 8']);
+      // What was told does not stay as one more stop.
+      await t.pump(const Duration(seconds: 1));
+      expect(spoken(t), isEmpty);
+      // Adjusted again before it lands, it goes further than what was read.
+      t.semantics.increase(find.semantics.byValue('Page 2 of 8'));
+      await t.pump(const Duration(milliseconds: 100));
+      t.semantics.increase(find.semantics.byValue('Page 2 of 8'));
+      await t.pumpAndSettle();
+      expect(spoken(t), ['Page 4 of 8']);
+      // A finger takes the sheet back, and later the page does come.
+      t.semantics.increase(find.semantics.byValue('Page 4 of 8'));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.dragFrom(const Offset(300, 300), const Offset(400, 0));
+      await t.pumpAndSettle();
+      await t.pump(const Duration(seconds: 1));
+      expect(controller.pageIndex, 3);
+      expect(spoken(t), isEmpty);
+      controller.next();
+      await t.pumpAndSettle();
+      expect(spoken(t), ['Page 5 of 8']);
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('a finger finds the page number, as tall as the buttons', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    await open(t, pagesOf(8, controller: controller));
+    controller.next();
+    await t.pumpAndSettle();
+    final number = find.semantics.byValue('Page 2 of 8').evaluate().single;
+    // 11 letters of 14: as wide as its text.
+    expect(number.rect.size, const Size(154, 44));
+    semantics.dispose();
+  });
+
+  testWidgets('from right to left the buttons are read in that order', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    await open(t, pagesOf(8, direction: TextDirection.rtl));
+    expect(
+      t.semantics
+          .simulatedAccessibilityTraversal(
+            startNode: find.semantics.byLabel('Zoom out'),
+          )
+          .map((n) => n.label + n.value),
+      ['Zoom out', 'Previous page', 'Page 1 of 8', 'Next page', 'Zoom in'],
+    );
     semantics.dispose();
   });
 

@@ -83,7 +83,7 @@ It is [the same file](https://github.com/grovertb/foliflip/blob/main/docs/books.
 | `labels` | English | `FlipBookLabels`, to translate the texts |
 | `onPageChange`, `onTurnStart`, `onTurnEnd` | | |
 
-A vertical move scrolls what is around the book, unless it starts on a corner. A map or a slider inside a page may lose the drag to the sheet: give it an `EagerGestureRecognizer`.
+A vertical move scrolls what is around the book, unless it starts on a corner. A map inside a page may lose the drag to the sheet: give it an `EagerGestureRecognizer`.
 
 ## Zoom
 
@@ -95,7 +95,7 @@ A double tap on a hotspot or on a button of a page does not zoom, so they answer
 
 ## Accessibility
 
-A screen reader gets only the open pages, their text and their hotspots. The page number can be adjusted to turn the page. Arrows, Page Up, Page Down, Home and End work when the book has the focus. With reduced motion the pages fade instead of folding.
+A screen reader gets only the open pages, their text and their hotspots. A turn tells the new page number, which can also be adjusted to turn the page. Arrows, Page Up, Page Down, Home and End work when the book has the focus. With reduced motion the pages fade instead of folding.
 
 If you hide the buttons with `controls: false`, give others that call `next()` and `prev()`.
 

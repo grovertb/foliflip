@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 /// A button for the finger, the mouse, the keyboard and the screen reader.
@@ -9,6 +10,7 @@ class Tappable extends StatefulWidget {
     this.enabled = true,
     this.link = false,
     this.radius = 4,
+    this.sortKey,
     this.child = const SizedBox.expand(),
   });
 
@@ -20,6 +22,9 @@ class Tappable extends StatefulWidget {
   final bool enabled;
   final bool link;
   final double radius;
+
+  /// Place among what a screen reader finds around it.
+  final SemanticsSortKey? sortKey;
   final Widget child;
 
   @override
@@ -43,6 +48,7 @@ class _TappableState extends State<Tappable> {
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
+    sortKey: widget.sortKey,
     button: !widget.link,
     link: widget.link,
     enabled: widget.enabled,
