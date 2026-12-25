@@ -286,6 +286,93 @@ test.describe('one page, touch', () => {
     expect((await state(page)).visible).toEqual([4]);
   });
 
+  test('swipes in a row turn one page each, without waiting for the sheet to land', async ({ page }) => {
+    await open(page, '?page=3', PHONE);
+    const b = await bookBox(page);
+    const y = b.y + 250;
+    for (let i = 0; i < 4; i++) {
+      await swipe(page, [b.x + W * 0.8, y], [b.x + W * 0.35, y], { steps: 5 });
+      await page.waitForTimeout(110);
+    }
+    await idle(page);
+    expect((await state(page)).visible).toEqual([7]);
+    // One forward and, with the sheet still in the air, one back.
+    await swipe(page, [b.x + W * 0.8, y], [b.x + W * 0.35, y], { steps: 5 });
+    await page.waitForTimeout(110);
+    await swipe(page, [b.x + W * 0.4, y], [b.x + W * 0.85, y], { steps: 5 });
+    await idle(page);
+    expect((await state(page)).visible).toEqual([7]);
+  });
+
+  test('a sheet taken back at another height keeps its tilt', async ({ page }) => {
+    await open(page, '?page=3', PHONE);
+    const b = await bookBox(page);
+    await page.evaluate(() => {
+      const paper = document.querySelector<HTMLElement>('.ff-paper')!;
+      const tilt: number[] = ((window as any).tilt = []);
+      const look = () => {
+        const [cos, sin] = paper.style.transform.match(/-?[\d.e-]+/g)?.map(Number) ?? [];
+        if (paper.style.visibility === 'visible') tilt.push((Math.atan2(sin!, cos!) * 180) / Math.PI);
+        requestAnimationFrame(look);
+      };
+      look();
+      (window as any).example.viewer.next();
+    });
+    await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('.ff-paper')!.style.opacity || 1) < 0.9);
+    await swipe(page, [b.x + W * 0.3, b.y + b.height / 2], [b.x + W * 0.8, b.y + b.height / 2]);
+    await idle(page);
+    const tilt = await page.evaluate(() => (window as any).tilt as number[]);
+    expect(tilt.length).toBeGreaterThan(20);
+    // The button lifts the corner 18 degrees or so, always to the same side.
+    expect(Math.min(...tilt)).toBeGreaterThan(-3);
+    expect((await state(page)).visible).toEqual([3]);
+  });
+
+  test('what the app asks when a swipe lands the last sheet is not lost', async ({ page }) => {
+    await open(page, '?page=14', PHONE);
+    const b = await bookBox(page);
+    await page.evaluate(() => { const { viewer } = (window as any).example; viewer.update({ onPageChange: ({ pageIndex }: { pageIndex: number }) => pageIndex === 15 && viewer.goTo(0) }); viewer.next(); });
+    await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('.ff-paper')!.style.opacity || 1) < 0.9);
+    await swipe(page, [b.x + W * 0.8, b.y + 250], [b.x + W * 0.5, b.y + 250], { steps: 3, pause: 8 });
+    await expect.poll(async () => (await state(page)).visible).toEqual([0]);
+  });
+
+  test('going back, the page comes with the finger from anywhere', async ({ page }) => {
+    await open(page, '?page=5', PHONE);
+    const b = await bookBox(page);
+    /** Right edge of the page that returns. */
+    const edge = () => page.evaluate(() => Math.max(...document.querySelector<HTMLElement>('.ff-page[aria-label="Page 5 of 16"]')!.style.clipPath.match(/-?[\d.]+px/g)!.filter((_, i) => i % 2 === 0).map(parseFloat)));
+    const a = await swipe(page, [b.x + W * 0.5, b.y + 250], [b.x + W * 0.5 + 60, b.y + 250], { release: false, pause: 30 });
+    await page.waitForTimeout(250);
+    // It does not jump to the finger: it advances what the finger advanced.
+    expect(await edge()).toBeGreaterThan(35);
+    expect(await edge()).toBeLessThan(62);
+    await a.send('touchEnd');
+    await idle(page);
+    expect((await state(page)).visible, 'too short').toEqual([5]);
+    // From the middle, from the right half and from the corner of the right.
+    for (const [from, y, expected] of [[0.4, 250, 4], [0.6, 250, 3], [0.65, b.height - 20, 2]] as const) {
+      await swipe(page, [b.x + W * from, b.y + y], [b.x + W * (from + 0.34), b.y + y + 6], { pause: 30 });
+      await idle(page);
+      expect((await state(page)).visible, `from ${from}`).toEqual([expected]);
+    }
+  });
+
+  test('the sheet fades as it leaves, instead of waiting by the spine', async ({ page }) => {
+    await open(page, '?page=3', PHONE);
+    await page.evaluate(() => {
+      const paper = document.querySelector<HTMLElement>('.ff-paper')!;
+      const seen: number[] = ((window as any).seen = []);
+      const look = () => { if (paper.style.visibility === 'visible') seen.push(+paper.style.opacity); requestAnimationFrame(look); };
+      look();
+      (window as any).example.viewer.next();
+    });
+    await idle(page);
+    const seen = await page.evaluate(() => (window as any).seen as number[]);
+    expect(Math.max(...seen)).toBe(1);
+    expect(seen.at(-1)).toBeLessThan(0.1);
+  });
+
   test('a second finger or a cancelled touch gives the sheet back', async ({ page }) => {
     await open(page, '?page=3', PHONE);
     const { x, y } = await corner(page);
