@@ -2,7 +2,7 @@
 
 React Native component for FoliFlip, a flipbook viewer with a realistic page fold. No native code of its own: the turn runs on the UI thread with Reanimated, and React hears about it only when it starts and when it ends.
 
-> Early version, not on npm yet. The gestures of a single page come from a prototype tried on an Android phone. The package itself was tried on an Android emulator, with one and two pages: it still has to be tried on phones and with screen readers.
+> Early version, not on npm yet. The gestures of a single page come from a prototype tried on an Android phone. The package itself was tried on an Android emulator, with one and two pages: it still has to be tried on phones and with screen readers. The zoom only has automatic tests so far.
 
 React Native 0.80 or later, with the new architecture and React 19.
 
@@ -50,6 +50,14 @@ export const Story = () => (
 
 A page keeps its state while it is mounted: the open ones and their neighbours, 6 at most. Keep what must survive, such as an order, above `FlipBook`. A drag that starts on a `Pressable` turns the page and does not press it.
 
+## Zoom
+
+Pinch, double tap and two buttons, up to 4 times. While enlarged, one finger moves the book and never turns a page, and what the pages hold still answers. A double tap on a hotspot or a button of a page does not zoom, so they answer at once. Asking for another page goes back to the normal size. Turn it off with `zoom={false}`.
+
+Above 1.5 times, the page in the middle gets its largest image, and lets it go afterwards. Give it one of 2160 pixels with `"use": "zoom"`, so that it is not used before. `renderPage` has no sharper version: its content is only scaled.
+
+With `tapToTurn`, a double tap does not zoom. The names of the buttons are `labels.zoomIn` and `labels.zoomOut`.
+
 ## Props
 
 The names and the meaning are the ones of [the web](../../docs/options.md): `book`, `baseUrl`, `pageCount`, `pageAspectRatio`, `renderPage`, `initialPageIndex`, `spread`, `direction`, `cover`, `drag`, `tapToTurn`, `motion`, `controls`, `labels`, `onPageChange`, `onHotspotTap`, `onTurnStart`, `onTurnEnd` and `onError`. The ref has `pageIndex`, `next()`, `prev()` and `goTo(pageIndex)`, and the three accept `{ animate: false }`.
@@ -57,6 +65,7 @@ The names and the meaning are the ones of [the web](../../docs/options.md): `boo
 What is different:
 
 - Hotspots are included. A link to `#page` turns to that page and gives `href` as `null`. Any other link is for the app to open.
+- Zoom is included, with the `zoom` prop. There are no `plugins` and no `renderZoom`.
 - `baseUrl` has to be a complete address if the images of the book are relative.
 - `renderImage` draws the images with another component:
 
@@ -66,7 +75,7 @@ What is different:
 
 ## Accessibility
 
-Screen readers find only the visible pages, with their text and their hotspots, and the buttons for the previous and the next page. The page number is adjustable: swipe up or down on it to turn. With `controls={false}`, add your own buttons, because dragging cannot be the only way to turn. With reduced motion, a turn is a short fade.
+Screen readers find only the visible pages, with their text and their hotspots, and the buttons to turn and to zoom. The page number is adjustable: swipe up or down on it to turn. After a turn with a button or from the app, the new page number is announced. With `controls={false}`, add your own buttons, because dragging cannot be the only way to turn. With reduced motion, a turn is a short fade and the zoom does not glide.
 
 ## Going back
 
@@ -74,7 +83,6 @@ The gesture to go back competes with the one that turns the page. The viewer lea
 
 ## Not there yet
 
-- Zoom.
 - PDF files.
 - The corner that lifts to invite to turn.
 - A book inside a vertical `ScrollView`: vertical moves over the book do not scroll it.

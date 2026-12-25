@@ -9,6 +9,9 @@ export const Pressable = host('Pressable');
 export const StyleSheet = { create: <T,>(styles: T) => styles, absoluteFill: {} };
 export const I18nManager = { getConstants: () => ({ isRTL: false }) };
 export const PixelRatio = { get: () => 3 };
+export const Platform = { OS: 'android' };
+export const said: string[] = [];
+export const AccessibilityInfo = { announceForAccessibility: (text: string) => void said.push(text) };
 
 export const ReduceMotion = { Never: 'never' };
 export const useSharedValue = <T,>(value: T) => useRef({ value }).current;
@@ -24,17 +27,16 @@ export const scheduleOnRN = (run: Run, ...args: unknown[]) => run(...args);
 export const scheduleOnUI = scheduleOnRN;
 
 type Handler = (event: Record<string, number>, success?: boolean) => void;
-export type Pan = Record<'onBegin' | 'onUpdate' | 'onEnd' | 'onFinalize', Handler>;
-export const Gesture = {
-  /** Keeps the handlers, to call them from the tests. */
-  Pan() {
-    const handlers: Record<string, Handler> = {};
-    const pan: object = new Proxy(handlers, {
-      get: (all, name: string) => all[name] ?? ((it: Handler) => (name.startsWith('on') && (all[name] = it), pan)),
-    });
-    return pan;
-  },
-};
+export type Hand = Record<'onBegin' | 'onStart' | 'onUpdate' | 'onEnd' | 'onFinalize', Handler>;
+/** Keeps the handlers, to call them from the tests. */
+function gesture() {
+  const handlers: Record<string, Handler> = {};
+  const it: object = new Proxy(handlers, {
+    get: (all, name: string) => all[name] ?? ((run: Handler) => (name.startsWith('on') && (all[name] = run), it)),
+  });
+  return it;
+}
+export const Gesture = { Pan: gesture, Pinch: gesture, Simultaneous: (...all: object[]) => all };
 export const GestureDetector = ({ children }: { children: ReactNode }) => children;
 
 let frames: ((now: number) => void)[] = [];
