@@ -1,0 +1,101 @@
+# foliflip
+
+Flipbook viewer with a realistic page fold. Pages can be images or live widgets, with working buttons. No dependencies, and no Material or Cupertino.
+
+> Not on pub.dev yet. Until the first release, use it from a copy of the repository:
+>
+> ```yaml
+> dependencies:
+>   foliflip:
+>     path: ../foliflip/packages/flutter
+> ```
+
+It fills the space it gets, which needs a limit in both directions: a `SizedBox` or an `Expanded`.
+
+## Live pages
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:foliflip/foliflip.dart';
+
+class Album extends StatefulWidget {
+  const Album({super.key});
+  @override
+  State<Album> createState() => _AlbumState();
+}
+
+class _AlbumState extends State<Album> {
+  final viewer = FlipBookController();
+
+  @override
+  void dispose() {
+    viewer.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FlipBook(
+    controller: viewer,
+    pageCount: 12,
+    pageAspectRatio: 0.7071,
+    renderPage: (context, pageIndex) => Center(child: Text('Page ${pageIndex + 1}')),
+    onPageChange: (e) => debugPrint('${e.pageIndex}'),
+  );
+}
+```
+
+`viewer.next()`, `viewer.prev()` and `viewer.goTo(5, animate: false)` turn the pages from outside.
+
+Only the open pages and their neighbours stay mounted: three in single page, six in pairs. Those keep their state during the turns, and nothing is rebuilt while the sheet moves.
+
+## A book from a JSON file
+
+```dart
+FlipBook(
+  book: book, // what jsonDecode returns
+  baseUrl: 'https://example.com/catalogue/book.json', // images and links are relative to it
+  onHotspotTap: (tap) {
+    if (tap.hotspot.data case final data?) debugPrint('Add ${data['sku']}');
+  },
+)
+```
+
+It is [the same file](https://github.com/grovertb/foliflip/blob/main/docs/books.md) of the web viewer. The smallest image shows while the right one arrives.
+
+- A hotspot with `"href": "#p5"` goes to that page, and `tap.href` is null. Any other link arrives complete in `tap.href`, and your app opens it.
+- A book with a mistake throws a `BookError` whose `path` says where, such as `pages[3].height`. To handle it, call `parseBook` before.
+- Flutter does not keep network images on disk. Use a package that does in `imageProvider: (url) => ...`. For a book inside the app, `baseUrl: 'assets/book.json'` and `imageProvider: AssetImage.new`.
+- `onError` tells which image failed.
+
+## Options
+
+| Option | Default | |
+|---|---|---|
+| `initialPageIndex` | `0` | Only read at the start |
+| `spread` | `auto` | Two pages from about 725 px wide when they fit, `single` or `double` |
+| `direction` | the book's, or `ltr` | |
+| `cover` | the book's, or `true` | The first page stands alone |
+| `drag` | `true` | |
+| `tapToTurn` | `false` | Pages can have buttons |
+| `motion` | `auto` | Follows the setting of the device; `full` or `reduced` |
+| `controls` | `true` | Previous and next buttons, with the page number |
+| `labels` | English | `FlipBookLabels`, to translate the texts |
+| `onPageChange`, `onTurnStart`, `onTurnEnd` | | |
+
+A vertical move scrolls what is around the book, unless it starts on a corner. A map or a slider inside a page may lose the drag to the sheet: give it an `EagerGestureRecognizer`.
+
+## Accessibility
+
+A screen reader gets only the open pages, their text and their hotspots. The page number can be adjusted to turn the page. Arrows, Page Up, Page Down, Home and End work when the book has the focus. With reduced motion the pages fade instead of folding.
+
+If you hide the buttons with `controls: false`, give others that call `next()` and `prev()`.
+
+## Not included
+
+Zoom, PDF files and the corner that lifts when the mouse gets close, which the web viewer has. Images with `"use": "zoom"` are ignored.
+
+Needs Flutter 3.38 or later. The [example](example) is a catalogue in one page, two pages and right to left.
+
+## License
+
+MIT © Grover Trujillo Benites and contributors

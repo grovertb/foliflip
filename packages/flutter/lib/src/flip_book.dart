@@ -1,0 +1,749 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import 'book.dart';
+import 'drag.dart';
+import 'image_page.dart';
+import 'options.dart';
+import 'paint.dart';
+import 'tappable.dart';
+import 'viewer.dart';
+
+const _ink = Color(0xFF1D1D1B);
+const _paper = Color(0xFFFDFCF8);
+
+/// Turns the pages of a [FlipBook] from outside, and tells which one is open.
+///
+/// Its listeners run when the page changes. While no viewer uses it, the
+/// methods do nothing. Call [dispose] when it is no longer needed.
+class FlipBookController extends ChangeNotifier {
+  _FlipBookState? _state;
+
+  /// The last page asked for or, after a gesture or a button, the first
+  /// visible one. Starts at 0.
+  int get pageIndex => _state?._viewer.index ?? 0;
+
+  /// One index, or two in a pair.
+  List<int> get visiblePages => _state?._viewer.visiblePages ?? const [];
+
+  /// Turns forward.
+  void next({bool animate = true}) =>
+      _state?._viewer.advance(1, animate: animate);
+
+  /// Turns back.
+  void prev({bool animate = true}) =>
+      _state?._viewer.advance(-1, animate: animate);
+
+  /// Goes to a page, which starts at 0. Past the ends, goes to the last or the
+  /// first one.
+  void goTo(int pageIndex, {bool animate = true}) =>
+      _state?._viewer.goTo(pageIndex, animate: animate);
+
+  void _changed() => notifyListeners();
+
+  @override
+  void dispose() {
+    _state = null;
+    super.dispose();
+  }
+}
+
+/// A book whose pages turn with the finger.
+///
+/// Give it a [book], or [pageCount] and [renderPage]. It fills the space it
+/// gets, which must have a limit in both directions.
+class FlipBook extends StatefulWidget {
+  /// Creates the viewer.
+  const FlipBook({
+    super.key,
+    this.controller,
+    this.book,
+    this.baseUrl = '',
+    this.imageProvider,
+    this.pageCount,
+    this.pageAspectRatio = 0.7071,
+    this.renderPage,
+    this.initialPageIndex = 0,
+    this.spread = FlipBookSpread.auto,
+    this.direction,
+    this.cover,
+    this.drag = true,
+    this.tapToTurn = false,
+    this.motion = FlipBookMotion.auto,
+    this.controls = true,
+    this.labels = const FlipBookLabels(),
+    this.onPageChange,
+    this.onHotspotTap,
+    this.onTurnStart,
+    this.onTurnEnd,
+    this.onError,
+  }) : assert(
+         book != null || (pageCount != null && renderPage != null),
+         'FlipBook needs a book, or pageCount and renderPage',
+       ),
+       assert(pageCount == null || pageCount >= 0),
+       assert(pageAspectRatio > 0 && pageAspectRatio < double.infinity);
+
+  /// Turns the pages from outside.
+  final FlipBookController? controller;
+
+  /// The decoded JSON of a book. A bad one throws a [BookError] when the
+  /// viewer is built: to handle it, call [parseBook] before.
+  final Map<String, dynamic>? book;
+
+  /// Address of that JSON: its images and links are relative to it.
+  final String baseUrl;
+
+  /// Loads an image of the [book] from its complete address, for example with
+  /// a package that keeps them on disk. Default: [NetworkImage].
+  final ImageProvider Function(String url)? imageProvider;
+
+  /// How many pages there are, without a [book].
+  final int? pageCount;
+
+  /// Width divided by height, without a [book]. A book uses the one of its
+  /// first page.
+  final double pageAspectRatio;
+
+  /// Builds a page, without a [book]. The open pages and their neighbours
+  /// stay mounted; the others lose their state.
+  final Widget Function(BuildContext context, int pageIndex)? renderPage;
+
+  /// Starts at 0. Only read when the viewer is created.
+  final int initialPageIndex;
+
+  /// One page or two.
+  final FlipBookSpread spread;
+
+  /// Reading direction. Default: the one of the book, or left to right.
+  final TextDirection? direction;
+
+  /// The first page stands alone, as the cover of a book. Default: what the
+  /// book says, or true.
+  final bool? cover;
+
+  /// Turns the page with the finger or the mouse.
+  final bool drag;
+
+  /// Turns the page with a tap on it. Off, because pages can have buttons.
+  final bool tapToTurn;
+
+  /// Folds the pages or fades them.
+  final FlipBookMotion motion;
+
+  /// Shows the previous and next buttons and the page number.
+  final bool controls;
+
+  /// Texts of the viewer.
+  final FlipBookLabels labels;
+
+  /// The open page changed. Not called for the first one.
+  final void Function(PageChange event)? onPageChange;
+
+  /// A place of the [book] was tapped. The app opens its link, if any.
+  final void Function(HotspotTap tap)? onHotspotTap;
+
+  /// A sheet begins to turn.
+  final void Function(TurnStart event)? onTurnStart;
+
+  /// A sheet landed, on the other side or back where it was.
+  final void Function(TurnEnd event)? onTurnEnd;
+
+  /// An image of the [book] could not be loaded.
+  final void Function(FlipBookError event)? onError;
+
+  @override
+  State<FlipBook> createState() => _FlipBookState();
+}
+
+class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
+  final _focus = FocusNode(debugLabel: 'FlipBook');
+  late final Viewer _viewer;
+  late final _fade = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: 200),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  Book? _book;
+  BookError? _problem;
+
+  /// The content of the mounted pages. The same widget again is not rebuilt.
+  final _contents = <int, Widget>{};
+
+  /// The focus came from a finger or the mouse, so it needs no ring.
+  bool _pointed = false;
+
+  int get _count => _book?.pages.length ?? widget.pageCount ?? 0;
+  bool get _rtl => (widget.direction ?? _book?.direction) == TextDirection.rtl;
+  bool get _cover => widget.cover ?? _book?.cover ?? true;
+  double get _ratio => _book == null
+      ? widget.pageAspectRatio
+      : _book!.pages.first.width / _book!.pages.first.height;
+
+  bool get _reduced => switch (widget.motion) {
+    FlipBookMotion.full => false,
+    FlipBookMotion.reduced => true,
+    // iOS reports its setting only in the second one.
+    FlipBookMotion.auto =>
+      (context
+                  .getInheritedWidgetOfExactType<MediaQuery>()
+                  ?.data
+                  .disableAnimations ??
+              false) ||
+          WidgetsBinding
+              .instance
+              .platformDispatcher
+              .accessibilityFeatures
+              .reduceMotion,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+    _viewer = Viewer(
+      this,
+      initialPageIndex: widget.initialPageIndex,
+      count: _count,
+      rtl: _rtl,
+      cover: _cover,
+      reduced: () => _reduced,
+      onArrange: () => _outsideBuild(() {
+        _keepFocus();
+        setState(() {});
+      }),
+      onFade: () => _fade.forward(from: 0.2),
+      onPageChange: (event) => _outsideBuild(() {
+        widget.controller?._changed();
+        widget.onPageChange?.call(event);
+      }),
+      onTurnStart: (event) =>
+          _outsideBuild(() => widget.onTurnStart?.call(event)),
+      onTurnEnd: (event) => _outsideBuild(() => widget.onTurnEnd?.call(event)),
+    );
+    widget.controller?._state = this;
+    _focus.addListener(_focusChanged);
+  }
+
+  @override
+  void didUpdateWidget(FlipBook old) {
+    super.didUpdateWidget(old);
+    if (widget.controller != old.controller) {
+      if (old.controller?._state == this) old.controller?._state = null;
+      widget.controller?._state = this;
+    }
+    if (!identical(widget.book, old.book)) _read();
+    _contents.clear();
+    if (_count != _viewer.count ||
+        _rtl != _viewer.rtl ||
+        _cover != _viewer.cover) {
+      _viewer.change(() {
+        _viewer
+          ..count = _count
+          ..rtl = _rtl
+          ..cover = _cover;
+      });
+    }
+    if (!widget.drag && old.drag) _viewer.cancel();
+  }
+
+  @override
+  void dispose() {
+    if (widget.controller?._state == this) widget.controller?._state = null;
+    _viewer.dispose();
+    _fade.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _read() {
+    _book = null;
+    _problem = null;
+    if (widget.book == null) return;
+    try {
+      _book = parseBook(widget.book);
+    } on BookError catch (error) {
+      // Thrown again in build, so that it only replaces this widget.
+      _problem = error;
+    }
+  }
+
+  /// A new size lands the sheet during the build, when nobody can rebuild.
+  void _outsideBuild(VoidCallback run) {
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      return run();
+    }
+    scheduler.addPostFrameCallback((_) {
+      if (mounted) run();
+    });
+  }
+
+  void _focusChanged() {
+    if (!_focus.hasFocus) _pointed = false;
+    _outsideBuild(() => setState(() {}));
+  }
+
+  /// Moves the focus to the book before the page that has it is hidden.
+  void _keepFocus() {
+    if (!_focus.hasFocus || _focus.hasPrimaryFocus) return;
+    final page = FocusManager.instance.primaryFocus?.context
+        ?.findAncestorWidgetOfExactType<_Page>();
+    if (page != null && !_viewer.visiblePages.contains(page.index)) {
+      _focus.requestFocus();
+    }
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final keyboard = HardwareKeyboard.instance;
+    if (event is KeyUpEvent ||
+        keyboard.isAltPressed ||
+        keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isShiftPressed) {
+      return KeyEventResult.ignored;
+    }
+    // A text field needs these keys for itself.
+    final focused = FocusManager.instance.primaryFocus?.context;
+    if (focused?.findAncestorWidgetOfExactType<EditableText>() != null) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    final step = switch (key) {
+      LogicalKeyboardKey.arrowRight => _viewer.side,
+      LogicalKeyboardKey.arrowLeft => -_viewer.side,
+      LogicalKeyboardKey.pageDown => 1,
+      LogicalKeyboardKey.pageUp => -1,
+      _ => 0,
+    };
+    final edge = switch (key) {
+      LogicalKeyboardKey.home => 0,
+      LogicalKeyboardKey.end => _viewer.count - 1,
+      _ => null,
+    };
+    if (step == 0 && edge == null) return KeyEventResult.ignored;
+    if (_pointed) setState(() => _pointed = false);
+    // One page at a time while the key is held.
+    if (event is KeyRepeatEvent && _viewer.turn != null) {
+      return KeyEventResult.handled;
+    }
+    if (edge != null) {
+      _viewer.goTo(edge);
+    } else {
+      _viewer.advance(step);
+    }
+    return KeyEventResult.handled;
+  }
+
+  void _failed(Object error, int pageIndex) => _outsideBuild(() {
+    if (widget.onError case final report?) {
+      report(FlipBookError(error: error, pageIndex: pageIndex));
+    } else {
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          library: 'foliflip',
+          context: ErrorDescription('loading an image of page $pageIndex'),
+        ),
+      );
+    }
+  });
+
+  void _tapped(Book book, Hotspot hotspot, int pageIndex) {
+    final href = hotspot.href;
+    final jump = href != null && href.startsWith('#');
+    widget.onHotspotTap?.call(
+      HotspotTap(
+        hotspot: hotspot,
+        pageIndex: pageIndex,
+        href: href == null || jump ? null : resolveUrl(href, widget.baseUrl),
+      ),
+    );
+    if (jump && mounted) {
+      _viewer.goTo(book.pages.indexWhere((p) => p.id == href.substring(1)));
+    }
+  }
+
+  Widget _content(int i) {
+    final book = _book;
+    if (book == null) {
+      return Builder(builder: (context) => widget.renderPage!(context, i));
+    }
+    return ImagePage(
+      key: ObjectKey(book.pages[i]),
+      page: book.pages[i],
+      sheetRatio: _ratio,
+      image: (src) {
+        final url = resolveUrl(src, widget.baseUrl);
+        return widget.imageProvider?.call(url) ?? NetworkImage(url);
+      },
+      onError: (error) => _failed(error, i),
+      onHotspot: (hotspot) => _tapped(book, hotspot, i),
+    );
+  }
+
+  String _label(List<int> pages) =>
+      widget.labels.pages([for (final i in pages) i + 1], _viewer.count);
+
+  Locale? get _locale {
+    final parts = _book?.lang?.split('-');
+    return parts == null
+        ? null
+        : Locale(parts.first, parts.length == 2 ? parts[1] : null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_problem case final problem?) throw problem;
+    return Focus(
+      focusNode: _focus,
+      includeSemantics: false,
+      onKeyEvent: _onKey,
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: widget.labels.book ?? _book?.title ?? 'Book',
+        localeForSubtree: _locale,
+        child: FocusRing(
+          shown:
+              _focus.hasPrimaryFocus &&
+              !_pointed &&
+              FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional,
+          child: LayoutBuilder(builder: _layout),
+        ),
+      ),
+    );
+  }
+
+  Widget _layout(BuildContext context, BoxConstraints box) {
+    assert(
+      box.biggest.isFinite,
+      'FlipBook needs a limit in both directions: put it inside a SizedBox or '
+      'an Expanded',
+    );
+    final style = DefaultTextStyle.of(context).style;
+    // Known before the pages are measured, also with large text.
+    final line = MediaQuery.textScalerOf(context).scale(style.fontSize ?? 14);
+    final bar = widget.controls ? math.max(60.0, line * 1.5 + 16) : 0.0;
+    // The margin leaves the back gesture of the system alone.
+    final width = box.maxWidth - 48;
+    final height = box.maxHeight - bar - 16;
+    if (width > 0 && height > 0) {
+      final wide = box.maxWidth - 24;
+      final pair =
+          widget.spread == FlipBookSpread.double ||
+          (widget.spread == FlipBookSpread.auto &&
+              wide >= 700 &&
+              wide / height > _ratio * 1.35);
+      final w = math.max(
+        1.0,
+        math.min(width / (pair ? 2 : 1), height * _ratio).floorToDouble(),
+      );
+      _viewer.resize(w, math.max(1, (w / _ratio).roundToDouble()), pair: pair);
+    }
+    return Column(
+      children: [
+        Expanded(
+          child: ClipRect(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                _pages(),
+                if (!widget.controls)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 8,
+                    child: _status(const SizedBox.expand()),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (widget.controls)
+          SizedBox(height: bar, child: _bar(style.color ?? _ink)),
+      ],
+    );
+  }
+
+  Widget _pages() {
+    final v = _viewer;
+    final g = v.turn;
+    final mounted = v.mounted;
+    _contents.removeWhere((i, _) => !mounted.contains(i));
+    final visible = v.visiblePages;
+
+    Widget page(int i, Role role) => Positioned(
+      key: ValueKey(i),
+      left: v.pair && v.isRight(i) && role != Role.back ? v.w : 0,
+      top: 0,
+      width: v.w,
+      height: v.h,
+      // The back of the sheet is the real next page, so every page has the same
+      // structure whatever it does. Otherwise it would lose its state.
+      child: AnimatedBuilder(
+        animation: role == Role.back ? v : kAlwaysDismissedAnimation,
+        builder: (_, child) => Transform(
+          transform: role == Role.back ? backMatrix(v) : Matrix4.identity(),
+          child: child,
+        ),
+        child: ClipPath(
+          clipper: FoldClip(v, role),
+          child: RepaintBoundary(
+            child: _Page(
+              index: i,
+              label: _label([i]),
+              open: visible.contains(i),
+              right: v.isRight(i),
+              child: _contents[i] ??= _content(i),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final shown = g == null ? visible : [?g.still, ?g.under];
+    final hidden = mounted.where(
+      (i) => !shown.contains(i) && i != g?.front && i != g?.back,
+    );
+    Widget shade({required bool over}) => Positioned.fill(
+      key: ValueKey(over ? 'over' : 'under'),
+      child: CustomPaint(painter: FoldShade(v, over: over)),
+    );
+    final book = IgnorePointer(
+      // The buttons of a page answer only while the sheet lies still.
+      ignoring: g != null,
+      child: Stack(
+        alignment: Alignment.topLeft,
+        clipBehavior: Clip.none,
+        children: [
+          for (final i in hidden) page(i, Role.hidden),
+          for (final i in shown) page(i, Role.still),
+          shade(over: false),
+          if (g != null) page(g.front, Role.front),
+          if (g?.back case final back?) page(back, Role.back),
+          if (!v.pair) _blankBack(),
+          shade(over: true),
+        ],
+      ),
+    );
+
+    return SizedBox(
+      width: v.bookWidth,
+      height: v.h,
+      child: Listener(
+        onPointerDown: (_) {
+          if (_focus.hasFocus) return;
+          _pointed = true;
+          _focus.requestFocus();
+        },
+        child: RawGestureDetector(
+          // The pages ignore touches during a turn, but the sheet can still be
+          // caught.
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          gestures: {
+            if (widget.drag)
+              PageDrag: GestureRecognizerFactoryWithHandlers<PageDrag>(
+                () => PageDrag(v),
+                (_) {},
+              ),
+            if (widget.tapToTurn)
+              TapGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+                    TapGestureRecognizer.new,
+                    (tap) => tap.onTapUp = (d) {
+                      final right =
+                          d.localPosition.dx > v.shift + v.bookWidth / 2;
+                      v.advance(right ? v.side : -v.side);
+                    },
+                  ),
+          },
+          child: FadeTransition(
+            opacity: _fade,
+            child: AnimatedBuilder(
+              animation: v,
+              builder: (_, child) =>
+                  Transform.translate(offset: Offset(v.shift, 0), child: child),
+              child: book,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Alone, the back of the sheet is opaque plain paper.
+  Widget _blankBack() => Positioned(
+    key: const ValueKey('paper'),
+    left: 0,
+    top: 0,
+    width: _viewer.w,
+    height: _viewer.h,
+    child: AnimatedBuilder(
+      animation: _viewer,
+      builder: (_, child) => Transform(
+        transform: backMatrix(_viewer),
+        child: Opacity(opacity: _viewer.fade, child: child),
+      ),
+      child: ClipPath(
+        clipper: FoldClip(_viewer, Role.back),
+        child: const RepaintBoundary(child: ColoredBox(color: _paper)),
+      ),
+    ),
+  );
+
+  Widget _bar(Color color) => Directionality(
+    textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _button(widget.labels.previous, -1, color),
+        const SizedBox(width: 12),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 150),
+            child: _status(
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  _label(_viewer.visiblePages),
+                  style: TextStyle(
+                    color: color,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        _button(widget.labels.next, 1, color),
+      ],
+    ),
+  );
+
+  Widget _button(String label, int step, Color color) {
+    final enabled = _viewer.canGo(step);
+    return SizedBox.square(
+      dimension: 44,
+      child: Tappable(
+        label: label,
+        enabled: enabled,
+        radius: 22,
+        onTap: () => _viewer.advance(step),
+        child: Opacity(
+          opacity: enabled ? 1 : 0.35,
+          child: CustomPaint(painter: _Arrow(step * _viewer.side, color)),
+        ),
+      ),
+    );
+  }
+
+  /// The page number. It is what a screen reader adjusts to turn the page, and
+  /// not the whole book, whose hotspots would be out of reach.
+  Widget _status(Widget child) {
+    final v = _viewer;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      slider: true,
+      value: _label(v.visiblePages),
+      increasedValue: v.canGo(1) ? _label(v.pagesOf(v.pos + 1)) : null,
+      decreasedValue: v.canGo(-1) ? _label(v.pagesOf(v.pos - 1)) : null,
+      onIncrease: v.canGo(1) ? () => v.advance(1) : null,
+      onDecrease: v.canGo(-1) ? () => v.advance(-1) : null,
+      child: ExcludeSemantics(child: child),
+    );
+  }
+}
+
+/// The paper of a page and what a screen reader sees of it.
+class _Page extends StatelessWidget {
+  const _Page({
+    required this.index,
+    required this.label,
+    required this.open,
+    required this.right,
+    required this.child,
+  });
+
+  final int index;
+  final String label;
+  final bool open;
+
+  /// It lies on the right of the spine.
+  final bool right;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeFocus(
+    excluding: !open,
+    child: ExcludeSemantics(
+      excluding: !open,
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: label,
+        sortKey: OrdinalSortKey(index.toDouble()),
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          // An edge for white pages, and the shade of the spine.
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0x22000000), width: 0.5),
+            gradient: LinearGradient(
+              begin: right ? Alignment.centerLeft : Alignment.centerRight,
+              end: right ? Alignment.centerRight : Alignment.centerLeft,
+              colors: const [Color(0x33000000), Color(0x00000000)],
+              stops: const [0, 0.07],
+            ),
+          ),
+          child: ColoredBox(
+            color: _paper,
+            child: DefaultTextStyle.merge(
+              style: const TextStyle(color: _ink),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Arrow extends CustomPainter {
+  const _Arrow(this.way, this.color);
+
+  /// 1 points to the right, -1 to the left.
+  final int way;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    canvas.drawPath(
+      Path()
+        ..moveTo(c.dx - 3.5 * way, c.dy - 7)
+        ..lineTo(c.dx + 3.5 * way, c.dy)
+        ..lineTo(c.dx - 3.5 * way, c.dy + 7),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Arrow oldDelegate) =>
+      way != oldDelegate.way || color != oldDelegate.color;
+}

@@ -1,0 +1,16 @@
+name: foliflip
+description: Page-flip viewer with a realistic fold. Pages can be images or live widgets, with working buttons and links.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/grovertb/foliflip/tree/main/packages/flutter
+issue_tracker: https://github.com/grovertb/foliflip/issues
+topics: [flipbook, page-flip, catalogue, widget]
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.0"
+dependencies:
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

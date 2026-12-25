@@ -1,0 +1,476 @@
+{
+ "format": 1,
+ "title": "Catálogo de muestra La Esquina",
+ "lang": "es-PE",
+ "pages": [
+  {
+   "id": "portada",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Portada del catálogo de muestra La Esquina",
+   "text": "La\nEsquina\n\nCatálogo de muestra",
+   "images": [
+    {
+     "width": 320,
+     "src": "p1-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p1-1080.webp"
+    }
+   ]
+  },
+  {
+   "id": "indice",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Índice con cuatro secciones",
+   "text": "¿Qué buscas hoy?\nDespensa\nLo que nunca falta en la cocina\nCafé y cacao\nPara empezar bien la mañana\nPanadería\nSale del horno a las siete\nFrutas y verduras\nDel campo a tu mesa\nCatálogo de muestra. Precios ficticios.\n2",
+   "images": [
+    {
+     "width": 320,
+     "src": "p2-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p2-1080.webp"
+    }
+   ],
+   "hotspots": [
+    {
+     "id": "despensa",
+     "label": "Ir a Despensa",
+     "href": "#despensa",
+     "x": 0.06,
+     "y": 0.1806,
+     "w": 0.88,
+     "h": 0.1321
+    },
+    {
+     "id": "cafe",
+     "label": "Ir a Café y cacao",
+     "href": "#cafe",
+     "x": 0.06,
+     "y": 0.3299,
+     "w": 0.88,
+     "h": 0.1321
+    },
+    {
+     "id": "pan",
+     "label": "Ir a Panadería",
+     "href": "#pan",
+     "x": 0.06,
+     "y": 0.4791,
+     "w": 0.88,
+     "h": 0.1321
+    },
+    {
+     "id": "frutas",
+     "label": "Ir a Frutas y verduras",
+     "href": "#frutas",
+     "x": 0.06,
+     "y": 0.6284,
+     "w": 0.88,
+     "h": 0.1321
+    }
+   ]
+  },
+  {
+   "id": "tienda",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Estante de la tienda",
+   "text": "Toca un producto para agregarlo a tu pedido",
+   "images": [
+    {
+     "width": 320,
+     "src": "p3-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p3-1080.webp"
+    }
+   ]
+  },
+  {
+   "id": "despensa",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Sección Despensa",
+   "text": "Despensa\n\nLo que nunca falta en la cocina",
+   "images": [
+    {
+     "width": 320,
+     "src": "p4-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p4-1080.webp"
+    }
+   ]
+  },
+  {
+   "id": "despensa-productos",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Despensa: Arroz extra, Lenteja bebé, Quinua blanca, Aceite de oliva",
+   "text": "Arroz extra\nSaco de 5 kg\nS/ 21.90\nLenteja bebé\nBolsa de 500 g\nS/ 5.50\nQuinua blanca\nFrasco de 700 g\nS/ 12.90\nAceite de oliva\nBotella de 500 ml\nS/ 32.90\nCatálogo de muestra. Precios ficticios.\n5",
+   "images": [
+    {
+     "width": 320,
+     "src": "p5-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p5-1080.webp"
+    }
+   ],
+   "hotspots": [
+    {
+     "id": "z1",
+     "label": "Agregar Arroz extra, S/ 21.90",
+     "data": {
+      "sku": "despensa-1",
+      "nombre": "Arroz extra",
+      "precio": 21.9
+     },
+     "x": 0.05,
+     "y": 0.0357,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z2",
+     "label": "Agregar Lenteja bebé, S/ 5.50",
+     "data": {
+      "sku": "despensa-2",
+      "nombre": "Lenteja bebé",
+      "precio": 5.5
+     },
+     "x": 0.514,
+     "y": 0.0357,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z3",
+     "label": "Agregar Quinua blanca, S/ 12.90",
+     "data": {
+      "sku": "despensa-3",
+      "nombre": "Quinua blanca",
+      "precio": 12.9
+     },
+     "x": 0.05,
+     "y": 0.4929,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z4",
+     "label": "Agregar Aceite de oliva, S/ 32.90",
+     "data": {
+      "sku": "despensa-4",
+      "nombre": "Aceite de oliva",
+      "precio": 32.9
+     },
+     "x": 0.514,
+     "y": 0.4929,
+     "w": 0.436,
+     "h": 0.4371
+    }
+   ]
+  },
+  {
+   "id": "cafe",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Sección Café y cacao",
+   "text": "Café y cacao\n\nPara empezar bien la mañana",
+   "images": [
+    {
+     "width": 320,
+     "src": "p6-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p6-1080.webp"
+    }
+   ]
+  },
+  {
+   "id": "cafe-productos",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Café y cacao: Café en grano, Cacao en polvo, Chocolate 70 %, Miel de abeja",
+   "text": "Café en grano\nBolsa de 250 g\nS/ 24.90\nCacao en polvo\nBolsa de 200 g\nS/ 14.50\nChocolate 70 %\nTableta de 90 g\nS/ 11.90\nMiel de abeja\nFrasco de 500 g\nS/ 22.00\nCatálogo de muestra. Precios ficticios.\n7",
+   "images": [
+    {
+     "width": 320,
+     "src": "p7-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p7-1080.webp"
+    }
+   ],
+   "hotspots": [
+    {
+     "id": "z1",
+     "label": "Agregar Café en grano, S/ 24.90",
+     "data": {
+      "sku": "cafe-1",
+      "nombre": "Café en grano",
+      "precio": 24.9
+     },
+     "x": 0.05,
+     "y": 0.0357,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z2",
+     "label": "Agregar Cacao en polvo, S/ 14.50",
+     "data": {
+      "sku": "cafe-2",
+      "nombre": "Cacao en polvo",
+      "precio": 14.5
+     },
+     "x": 0.514,
+     "y": 0.0357,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z3",
+     "label": "Agregar Chocolate 70 %, S/ 11.90",
+     "data": {
+      "sku": "cafe-3",
+      "nombre": "Chocolate 70 %",
+      "precio": 11.9
+     },
+     "x": 0.05,
+     "y": 0.4929,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z4",
+     "label": "Agregar Miel de abeja, S/ 22.00",
+     "data": {
+      "sku": "cafe-4",
+      "nombre": "Miel de abeja",
+      "precio": 22
+     },
+     "x": 0.514,
+     "y": 0.4929,
+     "w": 0.436,
+     "h": 0.4371
+    }
+   ]
+  },
+  {
+   "id": "pan",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Sección Panadería",
+   "text": "Panadería\n\nSale del horno a las siete",
+   "images": [
+    {
+     "width": 320,
+     "src": "p8-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p8-1080.webp"
+    }
+   ]
+  },
+  {
+   "id": "pan-productos",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Panadería: Pan de campo, Croissant, Galletas de avena, Empanada",
+   "text": "Pan de campo\nHogaza de 800 g\nS/ 13.50\nCroissant\nUnidad\nS/ 5.90\nGalletas de avena\nBolsa de 6\nS/ 9.90\nEmpanada\nUnidad\nS/ 6.50\nCatálogo de muestra. Precios ficticios.\n9",
+   "images": [
+    {
+     "width": 320,
+     "src": "p9-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p9-1080.webp"
+    }
+   ],
+   "hotspots": [
+    {
+     "id": "z1",
+     "label": "Agregar Pan de campo, S/ 13.50",
+     "data": {
+      "sku": "pan-1",
+      "nombre": "Pan de campo",
+      "precio": 13.5
+     },
+     "x": 0.05,
+     "y": 0.0357,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z2",
+     "label": "Agregar Croissant, S/ 5.90",
+     "data": {
+      "sku": "pan-2",
+      "nombre": "Croissant",
+      "precio": 5.9
+     },
+     "x": 0.514,
+     "y": 0.0357,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z3",
+     "label": "Agregar Galletas de avena, S/ 9.90",
+     "data": {
+      "sku": "pan-3",
+      "nombre": "Galletas de avena",
+      "precio": 9.9
+     },
+     "x": 0.05,
+     "y": 0.4929,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z4",
+     "label": "Agregar Empanada, S/ 6.50",
+     "data": {
+      "sku": "pan-4",
+      "nombre": "Empanada",
+      "precio": 6.5
+     },
+     "x": 0.514,
+     "y": 0.4929,
+     "w": 0.436,
+     "h": 0.4371
+    }
+   ]
+  },
+  {
+   "id": "frutas",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Sección Frutas y verduras",
+   "text": "Frutas y verduras\n\nDel campo a tu mesa",
+   "images": [
+    {
+     "width": 320,
+     "src": "p10-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p10-1080.webp"
+    }
+   ]
+  },
+  {
+   "id": "frutas-productos",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Frutas y verduras: Palta fuerte, Mango kent, Papa nativa, Limón amarillo",
+   "text": "Palta fuerte\nKilo\nS/ 9.90\nMango kent\nKilo\nS/ 6.90\nPapa nativa\nKilo\nS/ 5.20\nLimón amarillo\nKilo\nS/ 7.50\nCatálogo de muestra. Precios ficticios.\n11",
+   "images": [
+    {
+     "width": 320,
+     "src": "p11-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p11-1080.webp"
+    }
+   ],
+   "hotspots": [
+    {
+     "id": "z1",
+     "label": "Agregar Palta fuerte, S/ 9.90",
+     "data": {
+      "sku": "frutas-1",
+      "nombre": "Palta fuerte",
+      "precio": 9.9
+     },
+     "x": 0.05,
+     "y": 0.0357,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z2",
+     "label": "Agregar Mango kent, S/ 6.90",
+     "data": {
+      "sku": "frutas-2",
+      "nombre": "Mango kent",
+      "precio": 6.9
+     },
+     "x": 0.514,
+     "y": 0.0357,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z3",
+     "label": "Agregar Papa nativa, S/ 5.20",
+     "data": {
+      "sku": "frutas-3",
+      "nombre": "Papa nativa",
+      "precio": 5.2
+     },
+     "x": 0.05,
+     "y": 0.4929,
+     "w": 0.436,
+     "h": 0.4371
+    },
+    {
+     "id": "z4",
+     "label": "Agregar Limón amarillo, S/ 7.50",
+     "data": {
+      "sku": "frutas-4",
+      "nombre": "Limón amarillo",
+      "precio": 7.5
+     },
+     "x": 0.514,
+     "y": 0.4929,
+     "w": 0.436,
+     "h": 0.4371
+    }
+   ]
+  },
+  {
+   "id": "final",
+   "width": 2160,
+   "height": 3024,
+   "alt": "Contraportada",
+   "text": "Gracias por mirar\nVolver al índice\nCatálogo de muestra. Precios ficticios.\n12",
+   "images": [
+    {
+     "width": 320,
+     "src": "p12-320.webp"
+    },
+    {
+     "width": 1080,
+     "src": "p12-1080.webp"
+    }
+   ],
+   "hotspots": [
+    {
+     "id": "volver",
+     "label": "Volver al índice",
+     "href": "#indice",
+     "x": 0.06,
+     "y": 0.5329,
+     "w": 0.88,
+     "h": 0.1
+    }
+   ]
+  }
+ ]
+}
