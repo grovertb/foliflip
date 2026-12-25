@@ -248,7 +248,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     for (const [j, p] of pages) if (j > i && j < nearest) (nearest = j), (next = p.el);
     book.insertBefore(el, next);
     const content = node('div', 'ff-content', el);
-    const context = { signal: page.abort.signal };
+    const context = { signal: page.abort.signal, goTo };
     (async () => opts.renderPage(i, content, context))().catch((error) => {
       if (!context.signal.aborted) failed(error, i);
     });

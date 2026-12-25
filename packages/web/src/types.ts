@@ -7,6 +7,11 @@ export interface PageContext {
   signal: AbortSignal;
 }
 
+export interface RenderContext extends PageContext {
+  /** Turns to another page, for the links inside this one. */
+  goTo(pageIndex: number, options?: TurnOptions): void;
+}
+
 export interface PageChange {
   /** The last page asked for or, after a gesture or a button, the first visible one. */
   pageIndex: number;
@@ -104,7 +109,7 @@ export interface FlipBookOptions {
   plugins?: FlipBookPlugin[];
   pageCount?: number;
   /** Fills an element with the content of a page. */
-  renderPage?: (pageIndex: number, element: HTMLElement, context: PageContext) => void | Promise<void>;
+  renderPage?: (pageIndex: number, element: HTMLElement, context: RenderContext) => void | Promise<void>;
   /** With the zoom plugin, draws a sharper version of an enlarged page over it. */
   renderZoom?: (pageIndex: number, element: HTMLElement, context: PageContext) => Promise<void>;
   /** Width divided by height. Default: 0.7071, an A4 sheet. A book uses the one of its first page. */

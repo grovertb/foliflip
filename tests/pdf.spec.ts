@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { linksPdf } from '../packages/pdf/test/links-pdf.ts';
 
 const pdf = fileURLToPath(new URL('../packages/pdf/', import.meta.url));
 const types: Record<string, string> = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', pdf: 'application/pdf' };
@@ -12,6 +14,7 @@ async function open(page: Page, { options = '{}', viewport = { width: 390, heigh
     const path = new URL(route.request().url()).pathname.slice('/fixture/'.length);
     if (!path)
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="stylesheet" href="/dist/style.css"><style>body{margin:0}#v{height:100vh}</style><div id="v"></div>' });
+    if (path === 'links.pdf') return route.fulfill({ contentType: types.pdf, body: linksPdf() });
     const file = path.startsWith('pdfjs/') ? `node_modules/pdfjs-dist/${path.slice(6)}` : path === 'pdf.js' ? 'dist-test/pdf.min.js' : `test/${path}`;
     try {
       return route.fulfill({ contentType: types[path.split('.').pop()!] ?? 'application/octet-stream', body: readFileSync(pdf + file) });
@@ -30,7 +33,7 @@ async function open(page: Page, { options = '{}', viewport = { width: 390, heigh
     w.log = [];
     w.openPdf = (file: Blob | string, more = {}) =>
       openPdf(file, { pdfjs, workerSrc: `${build}pdf.worker.min.mjs`, rendererSrc: `${build}pdf.renderer.min.mjs`, assetsUrl: '/fixture/pdfjs', ...new Function(`return ${options}`)(), ...more });
-    w.show = (pdf: any) => (w.viewer = createFlipBook(document.getElementById('v')!, { ...pdf.source, plugins: [zoom()], onError: (e: any) => w.log.push([e.pageIndex, String(e.error)]) }));
+    w.show = (pdf: any, more = {}) => (w.viewer = createFlipBook(document.getElementById('v')!, { ...pdf.source, ...more, plugins: [zoom()], onError: (e: any) => w.log.push([e.pageIndex, String(e.error)]) }));
   }, options);
 }
 const start = (page: Page, index = 0) =>
@@ -181,4 +184,229 @@ test('says that the browser is too old', async ({ page }) => {
   await page.addInitScript(() => delete (URL as any).parse);
   await open(page, { options: "{ pdfjs: { GlobalWorkerOptions: {}, getDocument() { URL.parse = () => null; throw new TypeError('x is not a function'); } } }" });
   expect(await page.evaluate(() => (window as any).openPdf('/fixture/sample.pdf').catch((e: Error) => e.message))).toContain('too old');
+});
+
+test.describe('links', () => {
+  const PHONE = { width: 390, height: 700 };
+  /** The same as in viewer.spec.ts: time only passes with page.clock.runFor(). */
+  const stopClock = async (page: Page) => {
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(60_000);
+  };
+  const show = async (page: Page, index = 0, { viewer = {}, options = '{}', viewport = PHONE }: { viewer?: object; options?: string; viewport?: typeof PHONE } = {}) => {
+    await open(page, { options, viewport });
+    await page.evaluate(async ([index, viewer]) => {
+      const w = window as any;
+      w.pdf = await w.openPdf('/fixture/links.pdf');
+      w.show(w.pdf, { ...viewer, initialPageIndex: index });
+    }, [index, viewer] as const);
+  };
+  const at = (page: Page) => page.evaluate(() => (window as any).viewer.pageIndex as number);
+  const link = (page: Page, host: string) => page.locator(`a[href="https://${host}.test/"]`);
+  /** Where a link is, in parts of the picture as it is seen. */
+  const inPicture = (page: Page, host: string) =>
+    link(page, host).evaluate((el) => {
+      const img = el.closest('.ff-content')!.querySelector('img')!;
+      const box = img.getBoundingClientRect();
+      const ratio = img.naturalWidth / img.naturalHeight;
+      const width = Math.min(box.width, box.height * ratio);
+      const height = width / ratio;
+      const r = el.getBoundingClientRect();
+      const left = box.left + (box.width - width) / 2;
+      const top = box.top + (box.height - height) / 2;
+      return [(r.left - left) / width, (r.top - top) / height, r.width / width, r.height / height].map((v) => Math.round(v * 100) / 100 + 0);
+    });
+
+  for (const [name, by, chapter, target] of [
+    ['the mouse', 'click', 'Chapter one', 2],
+    // This one goes by its name in the file.
+    ['the keyboard', 'Tab', 'Chapter two', 4],
+  ] as const)
+    test(`a link of the index turns to its page with ${name}`, async ({ page }) => {
+      await show(page);
+      const link = page.getByRole('button', { name: chapter });
+      await expect(link).toBeVisible();
+      await stopClock(page);
+      if (by === 'click') await link.click();
+      else {
+        await page.locator('.foliflip').focus();
+        for (let i = 0; i < 2; i++) await page.keyboard.press(by);
+        await expect(link).toBeFocused();
+        await page.keyboard.press('Enter');
+      }
+      await expect(page.locator('.ff-turning')).toHaveCount(1);
+      await page.clock.runFor(1000);
+      expect(await at(page)).toBe(target);
+      // Its page is hidden now, and the focus is not lost.
+      await expect(page.locator('.foliflip')).toBeFocused();
+    });
+
+  test('a web page opens in another tab, that cannot reach this one', async ({ page, context }) => {
+    await context.route('https://shop.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Shop' }));
+    await show(page);
+    const [shop] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'The shop' }).click()]);
+    await shop.waitForLoadState();
+    expect(shop.url()).toBe('https://shop.test/rice?a=1');
+    expect(await shop.evaluate(() => window.opener)).toBeNull();
+    expect(await at(page)).toBe(0);
+    // Mail and telephone have no tab to open.
+    await expect(page.getByRole('link', { name: 'Write to us' })).toHaveAttribute('target', '');
+  });
+
+  test('a screen reader finds only the links that work', async ({ page }) => {
+    await show(page);
+    await expect(page.getByRole('group')).toMatchAriaSnapshot(`
+      - group "Page 1 of 7":
+        - /children: equal
+        - paragraph
+        - button "Chapter one"
+        - button "Chapter two"
+        - link "The shop"
+        - link "Write to us"
+        - link "tel:+511234567"
+        - button "#4"`);
+    const { violations } = await new AxeBuilder({ page }).include('#v').analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+
+  for (const [name, index, host, place] of [
+    ['wide', 1, 'wide', [0, 0, 0.5, 0.5]],
+    ['turned', 2, 'turned', [0, 0, 0.1, 0.1]],
+    ['cut', 3, 'cut', [0, 0.9, 0.1, 0.1]],
+  ] as const)
+    test(`stays in its place on a page that is ${name}, also enlarged`, async ({ page }) => {
+      await show(page, index);
+      await expect(link(page, host)).toBeVisible();
+      expect(await inPicture(page, host)).toEqual(place);
+      await page.evaluate(() => (window as any).viewer.update({ motion: 'reduced' }));
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      await expect(page.locator('.ff-page > div:not(.ff-content) > img')).toHaveCount(1);
+      expect(await inPicture(page, host)).toEqual(place);
+      // With the keyboard it comes into sight. The sharp picture is over the page, but not over the link.
+      await page.locator('.foliflip').focus();
+      await page.keyboard.press('Tab');
+      await expect(link(page, host)).toBeFocused();
+      expect(await link(page, host).evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const layer = document.querySelector<HTMLElement>('.ff-page > div:not(.ff-content)')!;
+        layer.style.pointerEvents = 'auto';
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        layer.style.pointerEvents = 'none';
+        return top === el;
+      })).toBe(true);
+    });
+
+  for (const direction of ['ltr', 'rtl'] as const)
+    test(`works in two pages, ${direction}`, async ({ page }) => {
+      await show(page, 1, { viewer: { direction }, viewport: { width: 1200, height: 800 } });
+      await expect(link(page, 'wide')).toBeVisible();
+      await expect(link(page, 'turned')).toBeVisible();
+      expect(await inPicture(page, 'wide')).toEqual([0, 0, 0.5, 0.5]);
+      expect(await inPicture(page, 'turned')).toEqual([0, 0, 0.1, 0.1]);
+      const [a, b] = [(await link(page, 'wide').boundingBox())!, (await link(page, 'turned').boundingBox())!];
+      expect(a.x < b.x).toBe(direction === 'ltr');
+      await page.evaluate(() => (window as any).viewer.goTo(4, { animate: false }));
+      const back = page.getByRole('button', { name: '#1' });
+      await expect(back).toBeVisible();
+      await stopClock(page);
+      await back.click();
+      await page.clock.runFor(1000);
+      expect(await at(page)).toBe(0);
+    });
+
+  test('a drag that begins on a link turns the page and does not open it', async ({ page, context }) => {
+    await show(page, 4);
+    await expect(link(page, 'edge')).toBeVisible();
+    await stopClock(page);
+    let opened = 0;
+    context.on('page', () => opened++);
+    const box = (await link(page, 'edge').boundingBox())!;
+    const y = box.y + box.height / 2;
+    const drag = async (from: number, to: number) => {
+      await page.mouse.move(from, y);
+      await page.mouse.down();
+      for (let i = 1; i <= 8; i++) {
+        await page.mouse.move(from + ((to - from) * i) / 8, y);
+        await page.clock.runFor(16);
+      }
+    };
+    await drag(box.x + box.width / 2, 40);
+    await expect(page.locator('.ff-turning')).toHaveCount(1);
+    await page.mouse.up();
+    await page.clock.runFor(1000);
+    expect(await at(page)).toBe(5);
+    // A short one, that begins and ends on the same link, comes back.
+    await page.evaluate(() => (window as any).viewer.goTo(4, { animate: false }));
+    await expect(link(page, 'edge')).toBeVisible();
+    await drag(box.x + box.width / 2 + 15, box.x + box.width / 2 - 15);
+    await page.mouse.up();
+    await page.clock.runFor(1000);
+    expect([await at(page), opened]).toEqual([4, 0]);
+    // The same with one that goes to a page.
+    const jump = (await page.getByRole('button', { name: '#1' }).boundingBox())!;
+    await drag(jump.x + jump.width / 2 + 15, jump.x + jump.width / 2 - 15);
+    await page.mouse.up();
+    await page.clock.runFor(1000);
+    expect(await at(page)).toBe(4);
+  });
+
+  test('the ring of the focus does not cover a line of text, nor leaves the page', async ({ page }) => {
+    const ring = async (name: string) => {
+      const el = page.getByRole('link', { name }).or(page.getByRole('button', { name }));
+      await expect(el).toBeVisible();
+      await page.locator('.foliflip').focus();
+      while (!(await el.evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
+      return el.evaluate((el) => [getComputedStyle(el).outlineOffset, getComputedStyle(el).boxShadow.includes('inset'), getComputedStyle(el).boxShadow.includes('5px')]);
+    };
+    await show(page);
+    expect(await ring('The shop')).toEqual(['0px', false, true]);
+    await page.evaluate(() => (window as any).viewer.goTo(4, { animate: false }));
+    expect(await ring('edge.test')).toEqual(['-3px', true, true]);
+    // Short, but it touches the edges.
+    await page.evaluate(() => (window as any).viewer.goTo(6, { animate: false }));
+    expect(await ring('foot.test')).toEqual(['-3px', true, true]);
+  });
+
+  test('a link of two lines only takes its words', async ({ page, context }) => {
+    await context.route(/https:\/\/(first|split)\.test/, (route) => route.fulfill({ contentType: 'text/html', body: 'Hi' }));
+    await show(page, 6);
+    await expect(link(page, 'first')).toBeVisible();
+    const box = (await picture(page).boundingBox())!;
+    const scale = Math.min(box.width / 600, box.height / 840);
+    /** A point of the file, seen from its top left corner. */
+    const point = (x: number, y: number) => [box.x + (box.width - 600 * scale) / 2 + x * scale, box.y + (box.height - 840 * scale) / 2 + y * scale] as const;
+    const click = async (x: number, y: number) => {
+      const [tab] = await Promise.all([context.waitForEvent('page'), page.mouse.click(...point(x, y))]);
+      await tab.waitForURL(/test/);
+      const url = tab.url();
+      await tab.close();
+      return url;
+    };
+    expect(await click(100, 132)).toBe('https://first.test/');
+    expect(await click(300, 132)).toBe('https://split.test/');
+    expect(await click(110, 168)).toBe('https://split.test/');
+    // The words of others, in the same lines.
+    const under = ([x, y]: readonly [number, number]) => page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)!.closest('a,button'), [x, y] as const);
+    expect(await Promise.all([under(point(170, 132)), under(point(300, 168)), under(point(300, 288)), under(point(100, 252))])).toEqual([false, false, false, false]);
+    // One link for the keyboard and for screen readers, with the ring around all of it.
+    const names = ['https://first.test/', 'https://split.test/', '#1', 'https://line.test/', 'https://foot.test/'];
+    await expect(page.getByRole('group').getByRole('link').or(page.getByRole('group').getByRole('button'))).toHaveCount(names.length);
+    await page.locator('.foliflip').focus();
+    for (const name of names) {
+      await page.keyboard.press('Tab');
+      expect(await page.evaluate(() => document.activeElement!.getAttribute('aria-label'))).toBe(name);
+    }
+    expect((await page.getByRole('link', { name: 'split.test' }).boundingBox())!.height).toBeCloseTo(60 * scale, 0);
+    const { violations } = await new AxeBuilder({ page }).include('#v').analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+    // Its second line also turns to the page.
+    await page.mouse.click(...point(110, 288));
+    await expect.poll(() => at(page)).toBe(0);
+  });
+
+  test('can be turned off', async ({ page }) => {
+    await show(page, 0, { options: '{ links: false }' });
+    await expect(page.locator('.ff-page:not([inert]) .ff-text')).toHaveCount(1);
+    await expect(page.locator('.ff-hotspot')).toHaveCount(0);
+  });
 });

@@ -1,4 +1,5 @@
-import type { FlipBookOptions } from 'foliflip';
+import type { FlipBookOptions, RenderContext } from 'foliflip';
+import { readLinks, type Place } from './links.ts';
 
 type PdfJs = Pick<typeof import('pdfjs-dist'), 'getDocument' | 'GlobalWorkerOptions'>;
 
@@ -11,6 +12,8 @@ export interface OpenPdfOptions {
   assetsUrl: string | URL;
   /** When it is missing or wrong, openPdf fails with an error named PasswordException. */
   password?: string;
+  /** The links of the file work: the ones to its pages, and http, https, mailto and tel. Web pages open in another tab. Default: true. */
+  links?: boolean;
   /** Stops opening the file. */
   signal?: AbortSignal;
   /** Bytes read so far. The total is 0 when the server does not say it. */
@@ -64,7 +67,7 @@ export async function openPdf(file: Blob | string | URL, options: OpenPdfOptions
     const pdf = await task.promise;
     const { width, height } = (await pdf.getPage(1)).getViewport({ scale: 1 });
     signal?.throwIfAborted();
-    return { pageCount: pdf.numPages, source: { pageCount: pdf.numPages, pageAspectRatio: width / height, ...painter(pdf) }, close: () => task!.destroy() };
+    return { pageCount: pdf.numPages, source: { pageCount: pdf.numPages, pageAspectRatio: width / height, ...painter(pdf, options.links !== false) }, close: () => task!.destroy() };
   } catch (error) {
     stop();
     signal?.throwIfAborted();
@@ -78,7 +81,7 @@ export async function openPdf(file: Blob | string | URL, options: OpenPdfOptions
 
 type Pdf = Awaited<ReturnType<PdfJs['getDocument']>['promise']>;
 
-function painter(pdf: Pdf): Pick<PdfFile['source'], 'renderPage' | 'renderZoom'> {
+function painter(pdf: Pdf, links: boolean): Pick<PdfFile['source'], 'renderPage' | 'renderZoom'> {
   // One page at a time, the visible ones first: a phone has no memory for more.
   const jobs: Job[] = [];
   let busy = false;
@@ -163,9 +166,45 @@ function painter(pdf: Pdf): Pick<PdfFile['source'], 'renderPage' | 'renderZoom'>
     if (lang) text.lang = lang;
   }
 
+  /** The links of the page, over the picture and with its proportions. */
+  async function connect(index: number, element: HTMLElement, { signal, goTo }: RenderContext) {
+    const page = await pdf.getPage(index + 1);
+    const found = await readLinks(pdf, page);
+    const lang = await language;
+    if (signal.aborted || !found.length) return;
+    const { width, height } = page.getViewport({ scale: 1 });
+    const doc = element.ownerDocument;
+    const box = doc.createElement('div');
+    // Above the enlarged picture too, that would hide which one has the focus.
+    box.style.cssText = `position:absolute;inset:0;margin:auto;z-index:1;width:min(100cqw,${(width / height) * 100}cqh);height:min(100cqh,${(height / width) * 100}cqw)`;
+    if (lang) box.lang = lang;
+    for (const { to, label, lines, ...whole } of found) {
+      const add = ({ x, y, w, h }: Place) => {
+        const el =
+          typeof to === 'string'
+            ? Object.assign(doc.createElement('a'), { href: to, target: /^http/i.test(to) ? '_blank' : '', rel: 'noopener' })
+            : Object.assign(doc.createElement('button'), { type: 'button', onclick: () => goTo(to) });
+        el.className = 'ff-hotspot';
+        // The ring goes around a line of text, that it would cover, and inside of what is large or near an edge, that would cut it.
+        el.style.cssText = `position:absolute;padding:0;border:0;background:none;outline-offset:${h < 0.1 && Math.min(x, y, 1 - x - w, 1 - y - h) > 0.02 ? '0;--ff-halo: ' : '-3px'};cursor:pointer;left:${x * 100}%;top:${y * 100}%;width:${w * 100}%;height:${h * 100}%`;
+        box.append(el);
+        return el;
+      };
+      const el = add(whole);
+      el.setAttribute('aria-label', label);
+      if (!lines[1]) continue;
+      // In several lines, the whole is for the keyboard and screen readers. The mouse and the finger only find the words.
+      el.style.pointerEvents = 'none';
+      for (const line of lines) Object.assign(add(line), { tabIndex: -1, ariaHidden: 'true', onfocus: () => el.focus({ preventScroll: true }) });
+    }
+    element.append(box);
+  }
+
   return {
-    renderPage(index, element, { signal }) {
+    renderPage(index, element, context) {
+      const { signal } = context;
       element.style.position = 'relative';
+      element.style.containerType = 'size';
       const win = element.ownerDocument.defaultView!;
       const wanted = () => screen(element);
       let drawn = wanted();
@@ -173,11 +212,12 @@ function painter(pdf: Pdf): Pick<PdfFile['source'], 'renderPage' | 'renderZoom'>
       const text = element.ownerDocument.createElement('p');
       text.className = 'ff-text';
       const ready = draw(index, element, signal, () => (drawn = wanted()));
-      // After the picture, that does not wait for it. Also when the picture fails: the words are still useful.
-      const words = () => {
-        if (!signal.aborted) write(index, text).then(() => signal.aborted || element.append(text), () => {});
+      // After the picture, that does not wait for them. Also when the picture fails: they are still useful.
+      const rest = async () => {
+        if (!signal.aborted) await write(index, text).then(() => signal.aborted || element.append(text), () => {});
+        if (!signal.aborted && links) await connect(index, element, context).catch(() => {});
       };
-      ready.then(words, words);
+      ready.then(rest, rest);
       // A phone on its side needs a larger picture. The old one stays meanwhile.
       const observer = new ResizeObserver(() => {
         win.clearTimeout(timer);

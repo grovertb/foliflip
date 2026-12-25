@@ -64,7 +64,7 @@
     {
       "name": "@foliflip/pdf",
       "path": "packages/pdf/dist-test/pdf.min.js",
-      "limit": "2 kB",
+      "limit": "3 kB",
       "gzip": true
     },
     {

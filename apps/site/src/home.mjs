@@ -55,7 +55,7 @@ createFlipBook(element, pdf.source);`],
   const fan = [
     ['fold', '@foliflip/fold', '0.8', '/docs/packages/fold/'], ['css', 'style.css', '1', '/docs/options/#styles'], ['spots', 'hotspots', '0.7', '/docs/books/'],
     ['viewer', 'foliflip', '9.1', '/docs/packages/web/'],
-    ['zoom', 'zoom', '3.2', '/docs/packages/web/#zoom'], ['react', '@foliflip/react', '1.9', '/docs/packages/react/'], ['pdf', '@foliflip/pdf', '2', '/docs/packages/pdf/'],
+    ['zoom', 'zoom', '3.2', '/docs/packages/web/#zoom'], ['react', '@foliflip/react', '1.9', '/docs/packages/react/'], ['pdf', '@foliflip/pdf', '3', '/docs/packages/pdf/'],
   ].map(([id, name, kb, href]) => `<li class="${id}"><a href="${href}"><b>${kb}<small> ${t.fan.unit}</small></b><strong>${name}</strong><span>${t.items[id]}</span></a></li>`).join('');
   const strings = { book: t.book, prev: t.prev, next: t.next, pages: t.pages, pair: t.pair, single: t.single, shop: t.shop, zoomIn: t.d.zoomIn, zoomOut: t.d.zoomOut, copied: t.code.copied, copy: t.code.copy, failed: t.code.failed };
 

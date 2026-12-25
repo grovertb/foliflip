@@ -14,7 +14,7 @@
   "files": ["dist"],
   "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./package.json": "./package.json" },
   "types": "./dist/index.d.ts",
-  "scripts": { "build": "tsdown" },
+  "scripts": { "build": "tsdown", "test": "vitest run" },
   "peerDependencies": { "foliflip": "workspace:^", "pdfjs-dist": "^6.5.0" },
   "devDependencies": { "foliflip": "workspace:*", "pdfjs-dist": "6.5.438" }
 }
