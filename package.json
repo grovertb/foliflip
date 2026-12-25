@@ -40,7 +40,7 @@
     {
       "name": "foliflip",
       "path": "packages/web/dist/foliflip.min.js",
-      "limit": "9 kB",
+      "limit": "9.15 kB",
       "gzip": true
     },
     {

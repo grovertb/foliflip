@@ -39,9 +39,9 @@ The container needs its own height. `book.json` has the pages, their images and 
 
 | Package | What it is | Weight |
 |---|---|---:|
-| [`foliflip`](packages/web/README.md) | The viewer, no framework. `foliflip/zoom` and `foliflip/hotspots` are optional | 9 kB, zoom 3.2, hotspots 0.7 |
+| [`foliflip`](packages/web/README.md) | The viewer, no framework. `foliflip/zoom` and `foliflip/hotspots` are optional | 9.1 kB, zoom 3.2, hotspots 0.7 |
 | [`@foliflip/react`](packages/react/README.md) | React component, with server rendering | 1.9 kB |
-| [`@foliflip/pdf`](packages/pdf/README.md) | Opens a PDF in the browser, without uploading it | 1.9 kB, and PDF.js when a file is opened |
+| [`@foliflip/pdf`](packages/pdf/README.md) | Opens a PDF in the browser, without uploading it | 2 kB, and PDF.js when a file is opened |
 | [`@foliflip/fold`](packages/fold/README.md) | Only the geometry and the spring | 0.8 kB |
 
 Compressed with gzip. Works from Chrome 102, Safari 15.5 and Firefox 112. PDF files need Chrome 125, Safari 18 or Firefox 126.

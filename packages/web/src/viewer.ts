@@ -65,9 +65,11 @@ interface Touch {
   vy: number;
   time: number;
   corner: number;
-  /** Distance from the finger to the paper when a flying sheet is caught. */
+  /** Distance from the finger to the paper, when the sheet moves from where it is. */
   ox: number;
   oy: number;
+  /** How far the paper goes for each pixel of the finger. */
+  gain: number;
   active: boolean;
   caught: boolean;
   moved: boolean;
@@ -352,6 +354,8 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     if (f.flat) return;
 
     const [a, b, c, d, e, h] = f.back;
+    // Alone, the sheet leaves past the spine: it fades instead of waiting there until it lands.
+    back.style.opacity = over.style.opacity = double ? '' : String(Math.min(1, (1 - f.t) / 0.3));
     back.style.transform = `matrix(${a},${b},${c},${d},${e + S},${h})`;
     back.style.clipPath = polygon(f.backClip);
     const wide = 0.25 + 0.75 * Math.min(1, f.depth / W);
@@ -508,7 +512,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
   }
 
   // Gestures. Paper coordinates start at the top of the spine.
-  const toPaper = (t: Touch) => [(t.x - t.left) / t.scale - shift - spine() + t.ox, (t.y - t.top) / t.scale + t.oy] as const;
+  const toPaper = (t: Touch) => [(t.x + (t.gain - 1) * (t.x - t.x0) - t.left) / t.scale - shift - spine() + t.ox, (t.y - t.top) / t.scale + t.oy] as const;
   const box = () => {
     const r = book.getBoundingClientRect();
     const scale = r.width / book.offsetWidth;
@@ -525,8 +529,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
   /** The event comes from something inside the viewer that matches the selector. */
   const owns = (e: Event, selector: string) => e.composedPath().some((el, i, path) => i < path.indexOf(root) && (el as Element).matches?.(selector));
 
-  function follow() {
-    const t = touch!;
+  function follow(t: Touch) {
     t.active = true;
     try {
       book.setPointerCapture(t.id);
@@ -545,14 +548,24 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     });
   }
 
-  /** Catches the sheet in the air, without a jump. */
-  function grab(t: Touch) {
+  /** A sheet that comes back alone, from past the spine. */
+  const returning = (g: Turn) => !double && g.start * g.dir < 0;
+  /** The sheet moves with the finger from where it is, without a jump. */
+  function hold(t: Touch) {
+    // The edge of the page that returns advances as much as the finger, and the corner twice as much.
+    t.gain = returning(turn!) ? 2 : 1;
     const [x, y] = toPaper(t);
-    t.ox = turn!.x - x;
-    t.oy = turn!.y - y;
-    t.caught = true;
-    follow();
+    t.ox += turn!.x - x;
+    t.oy += turn!.y - y;
+    follow(t);
   }
+  /** Catches the sheet in the air. */
+  function grab(t: Touch) {
+    t.caught = true;
+    hold(t);
+  }
+  /** On its way and past the middle: a new gesture is for the next sheet, not for this one. */
+  const leaves = (g: Turn) => g.commit && g.x * g.end > 0;
 
   function letGo() {
     // One caught on its way to another page still gets there.
@@ -570,14 +583,16 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     }
     if (e.button || opts.drag === false || !opts.pageCount || !W || owns(e, OWN_INPUT)) return;
     const { clientX: x, clientY: y } = e;
+    const corner = cornerAt(e, grip());
     touch = {
       id: e.pointerId, x0: x, y0: y, x, y, ...box(), vx: 0, vy: 0, time: e.timeStamp,
-      corner: cornerAt(e, grip()), ox: 0, oy: 0, active: false, caught: false, moved: false,
+      // Alone, a page has no corners to lift next to the spine.
+      corner: double || corner === side() ? corner : 0, ox: 0, oy: 0, gain: 1, active: false, caught: false, moved: false,
     };
     if (turn && !turn.hint) {
       // Quick taps must not lose turns.
       swallow = !opts.tapToTurn;
-      grab(touch);
+      if (!leaves(turn)) grab(touch);
     }
   }
 
@@ -599,21 +614,30 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     if (distance < (mouse ? 3 : 8)) return;
     t.moved = true;
     if (t.active) return void (swallow = true);
-    if (Math.abs(dx) < Math.abs(dy) * 0.6) {
+    const steep = Math.abs(dx) < Math.abs(dy) * 0.6;
+    if (steep) {
       // Vertical moves need more distance, to keep the click of a button in the corner.
       if (distance < (mouse ? 10 : 16)) return;
       if (!t.corner) return void (swallow = true);
     }
     swallow = true;
-    // Something else started a turn since the finger went down.
-    if (turn && !turn.hint) return grab(t);
-    const step = (t.corner || (dx < 0 ? 1 : -1)) * side();
-    if (!canGo(step)) {
-      touch = null;
-      return;
-    }
-    const y = (t.y0 - t.top) / t.scale;
+    // Sideways, a single page goes where the finger goes, also from a corner.
+    const step = ((double || steep) && t.corner ? t.corner : dx < 0 ? 1 : -1) * side();
     const from = pos;
+    const was = turn?.hint ? null : turn;
+    if (was) {
+      // Something else may have started a turn since the finger went down.
+      if (!leaves(was)) return grab(t);
+      if (!land()) return;
+    }
+    // With no sheet to turn, what the app asked for meanwhile goes on.
+    if (touch !== t || !canGo(step)) {
+      touch = null;
+      return resume();
+    }
+    queued = null;
+    const y = (t.y0 - t.top) / t.scale;
+    const now = pos;
     const gy = y < H * 0.3 ? 0 : y > H * 0.7 ? H : y;
     if (turn && (turn.to !== pos + step || turn.gy !== gy)) settle();
     if (turn) {
@@ -622,8 +646,15 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
       opts.onTurnStart?.({ from: pagesOf(pos)[0]!, to: turn.page });
     } else begin(pos + step, gy);
     // The app may have gone to another page from onTurnStart.
-    if (pos !== from || (turn as Turn | null)?.commit) touch = null;
-    if (turn && touch === t) follow();
+    if (pos !== now || (turn as Turn | null)?.commit) touch = null;
+    const g = turn as Turn | null;
+    if (!g || touch !== t) return;
+    // The same sheet comes back from where it was.
+    if (was && g.to === from) {
+      g.x = was.x;
+      g.y = g.gy + was.y - was.gy; // its tilt, wherever it is held now
+    }
+    (returning(g) ? hold : follow)(t);
   }
 
   function up(e: PointerEvent) {
@@ -636,18 +667,21 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     }
     const g = turn;
     const still = e.timeStamp - t.time > 80;
-    const vx = still ? 0 : t.vx / t.scale;
+    const vx = still ? 0 : (t.vx / t.scale) * t.gain;
     const vy = still ? 0 : t.vy / t.scale;
     let commit = g.commit;
-    if (e.type === 'pointercancel') commit = false;
-    else if (t.moved) {
+    // Cancelled, a sheet caught on its way still gets there.
+    if (e.type !== 'pointercancel' && t.moved) {
       // The finger decides, not the paper, which lags behind when the phone is busy.
       const to = Math.sign(g.end);
-      const cut = double ? 0 : g.dir * W * 0.35;
-      const far = t.caught || ((t.x - t.x0) / t.scale + FLICK * vx) * to >= W * 0.15;
-      // Measured with the book where it is when the sheet stands on the spine.
-      const x = toPaper(t)[0] + shift - (restShift + shiftOf(g.to)) / 2;
-      commit = far && (x + FLICK * vx - cut) * to > 0;
+      const travel = ((t.x - t.x0) / t.scale + (FLICK * vx) / t.gain) * to;
+      // Alone, the page turns by how far the finger goes, wherever it starts.
+      commit = t.caught || travel >= W * (double ? 0.15 : 0.3);
+      if (t.caught || double) {
+        // Measured with the book where it is when the sheet stands on the spine.
+        const x = toPaper(t)[0] + shift - (restShift + shiftOf(g.to)) / 2 + FLICK * vx;
+        commit &&= x * to > (double ? 0 : W * -0.35);
+      }
     }
     drop(vx, vy, commit);
   }
