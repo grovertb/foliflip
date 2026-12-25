@@ -1,5 +1,7 @@
 # Options, methods and events
 
+These are the ones of the web. [React Native](react-native.md#props) and [Flutter](flutter.md#options) have their own tables.
+
 The types have the same notes, so your editor shows them.
 
 ## Pages

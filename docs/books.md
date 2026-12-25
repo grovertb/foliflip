@@ -1,6 +1,6 @@
 # Books
 
-A book is a JSON file with the pages, their images and the places to tap. The [schema](../schema/book-1.schema.json) helps your editor to complete and check it.
+A book is a JSON file with the pages, their images and the places to tap. The [schema](../schema/book-1.schema.json) helps your editor to complete and check it. The same file works on the web, in [React Native](react-native.md) and in [Flutter](flutter.md).
 
 ```json
 {

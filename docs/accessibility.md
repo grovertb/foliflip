@@ -1,5 +1,7 @@
 # Accessibility
 
+This page is about the web. See also the ones of [React Native](react-native.md#accessibility) and [Flutter](flutter.md#accessibility).
+
 ## What the viewer does
 
 | For | |

@@ -39,9 +39,10 @@ Arrastra una esquina, o usa los botones o las flechas. Desde unos 725 px de anch
 | HTML | `pageCount` y `renderPage`, como arriba |
 | Componentes de React | [`@foliflip/react`](../../packages/react/README.md) |
 | Un PDF | [`@foliflip/pdf`](../../packages/pdf/README.md) |
+| Una app para teléfonos | [React Native](react-native.md) o [Flutter](flutter.md) |
 
 - En el código las páginas empiezan en 0; en los textos, en 1.
 - Solo existen las páginas abiertas y sus vecinas. Lo que una página deba recordar va fuera de ella.
 - Al quitar el contenedor, llama a `destroy()` en lo que devuelve `createFlipBook`.
 
-El resto de la documentación está [en inglés](../README.md).
+También en español: [React Native](react-native.md), [Flutter](flutter.md), y cómo migrar desde [page-flip](migrar-desde-page-flip.md) o [react-pageflip](migrar-desde-react-pageflip.md). El resto de la documentación está [en inglés](../README.md).
