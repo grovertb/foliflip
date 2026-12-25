@@ -43,6 +43,9 @@ for (const file of files) {
 writeFileSync(join(out, 'css.d.ts'), "declare module '*.css';\n");
 const base = JSON.parse(readFileSync(join(root, 'tsconfig.json'), 'utf8'));
 const paths = Object.fromEntries(Object.entries(base.compilerOptions.paths).map(([k, [v]]) => [k, [`.${v}`]]));
+for (const it of ['react-native-gesture-handler', 'react-native-reanimated', 'react-native-worklets']) paths[it] = [`../packages/react-native/node_modules/${it}`];
+// A path does not read "exports", where React Native says which are its types.
+paths['react-native'] = ['../packages/react-native/node_modules/react-native/types_generated/index.d.ts'];
 for (const it of ['react', 'react/jsx-runtime']) paths[it] = [`../packages/react/node_modules/@types/${it}`];
 writeFileSync(join(out, 'tsconfig.json'), JSON.stringify({ extends: '../tsconfig.json', compilerOptions: { paths, noUnusedLocals: false }, include: ['.'] }));
 try {
