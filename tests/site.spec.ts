@@ -50,7 +50,8 @@ test('a PDF opens and nothing is sent', async ({ page }) => {
   const sent: string[] = [];
   page.on('request', (r) => (r.method() !== 'GET' || !/^(blob:|data:|http:\/\/localhost:4330)/.test(r.url())) && sent.push(`${r.method()} ${r.url()}`));
   await page.goto('/demo/');
-  await expect(page.locator('.ff-page img').first()).toBeVisible();
+  // The sharp image: the small one hides when it arrives.
+  await expect(page.locator('.ff-page img[srcset]').first()).toBeVisible();
   await page.locator('#file').setInputFiles('packages/pdf/test/sample.pdf');
   await expect(page.locator('#message')).toContainText('It has not left your device', { timeout: 15000 });
   await expect(page.locator('.ff-page:not([inert]) .ff-content > img').first()).toBeVisible({ timeout: 15000 });
