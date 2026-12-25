@@ -5,7 +5,8 @@ const browser = process.env.TEST_BROWSER ?? 'chromium';
 
 export default defineConfig({
   testDir: 'tests',
-  workers: 4,
+  // WebKit draws without a graphics card: with four at once, frames arrive too late to measure a turn.
+  workers: browser === 'webkit' ? 2 : 4,
   fullyParallel: true,
   use: { baseURL: 'http://localhost:4320', screenshot: 'only-on-failure' },
   webServer: [

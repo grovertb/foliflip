@@ -360,15 +360,18 @@ test.describe('one page, touch', () => {
 
   test('the sheet fades as it leaves, instead of waiting by the spine', async ({ page }) => {
     await open(page, '?page=3', PHONE);
-    await page.evaluate(() => {
-      const paper = document.querySelector<HTMLElement>('.ff-paper')!;
-      const seen: number[] = ((window as any).seen = []);
-      const look = () => { if (paper.style.visibility === 'visible') seen.push(+paper.style.opacity); requestAnimationFrame(look); };
-      look();
-      (window as any).example.viewer.next();
-    });
-    await idle(page);
-    const seen = await page.evaluate(() => (window as any).seen as number[]);
+    // With its own clock, so the test machine does not decide which frames are seen.
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(60_000);
+    await page.evaluate(() => (window as any).example.viewer.next());
+    const seen: number[] = [];
+    for (let i = 0; i < 60; i++) {
+      await page.clock.runFor(16);
+      const now = await page.evaluate(() => { const { visibility, opacity } = document.querySelector<HTMLElement>('.ff-paper')!.style; return visibility === 'visible' ? +opacity : null; });
+      if (now !== null) seen.push(now);
+    }
+    expect((await state(page)).visible).toEqual([4]);
+    expect(seen.length).toBeGreaterThan(30);
     expect(Math.max(...seen)).toBe(1);
     expect(seen.at(-1)).toBeLessThan(0.1);
   });
