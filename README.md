@@ -31,7 +31,7 @@ The container needs its own height. `book.json` has the pages, their images and 
 
 **[Documentation](docs/README.md)** · **Coming from [page-flip](docs/migrate-from-page-flip.md) or [react-pageflip](docs/migrate-from-react-pageflip.md)?**
 
-**Not included:** curved paper, hard covers, sound. A Flutter version is planned.
+**Not included:** curved paper, hard covers, sound.
 
 **Tested on:** Xiaomi 11 Ultra, Android 13, Chrome 159, with TalkBack, and iPhone 14 Pro, Safari, only turning pages. December 2026.
 
@@ -43,6 +43,7 @@ The container needs its own height. `book.json` has the pages, their images and 
 | [`@foliflip/react`](packages/react/README.md) | React component, with server rendering | 1.9 kB |
 | [`@foliflip/pdf`](packages/pdf/README.md) | Opens a PDF in the browser, without uploading it | 2 kB, and PDF.js when a file is opened |
 | [`@foliflip/react-native`](packages/react-native/README.md) | React Native component. Early version, without zoom or PDF | 7 kB |
+| [`foliflip` for Flutter](packages/flutter/README.md) | Flutter widget. Early version, without zoom or PDF | |
 | [`@foliflip/fold`](packages/fold/README.md) | Only the geometry and the spring | 0.8 kB |
 
 Compressed with gzip. Works from Chrome 102, Safari 15.5 and Firefox 112. PDF files need Chrome 125, Safari 18 or Firefox 126.
