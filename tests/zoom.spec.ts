@@ -62,6 +62,8 @@ const view = (page: Page) =>
   });
 const rest = async (page: Page) => {
   await page.waitForTimeout(60);
+  // What was seen the last time does not count: a slow browser may not have moved yet.
+  await page.evaluate(() => Object.assign(window, { same: 0, last: '' }));
   await page.waitForFunction(() => {
     const now = JSON.stringify(document.querySelector('.ff-book')!.getBoundingClientRect());
     const w = window as any;
