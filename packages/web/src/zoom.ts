@@ -302,7 +302,7 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
         if (fingers.size) return;
         // Without looking at deltaMode, Firefox gives pixels too.
         if (e.ctrlKey) scaleTo(local(e), s * Math.exp(-between(e.deltaY, -25, 25) * 0.01));
-        else if (s > 1) jump(s, x - e.deltaX, y - e.deltaY);
+        else if (goal[0] > 1) jump(s, x - e.deltaX, y - e.deltaY);
         else return;
         e.preventDefault();
       }, active);
@@ -326,7 +326,7 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
         if (e.key === '+' || e.key === '=') to(s * 1.5, at);
         else if (e.key === '-') to(s / 1.5, at);
         else if (s > 1 && e.key === 'Escape') to(1);
-        else if (s > 1 && (dx || dy)) glide(s, x + dx * stage.clientWidth, y + dy * stage.clientHeight);
+        else if (goal[0] > 1 && (dx || dy)) glide(s, x + dx * stage.clientWidth, y + dy * stage.clientHeight);
         else return;
         e.preventDefault();
         e.stopPropagation();
@@ -334,7 +334,7 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
       // With the keyboard, what has the focus must be in sight.
       book.addEventListener('focusin', (e) => {
         const el = e.target as Element;
-        if (s === 1 || !el.matches(':focus-visible')) return;
+        if (goal[0] === 1 || !el.matches(':focus-visible')) return;
         const [ax, ay] = center(el);
         const [cx, cy] = middle();
         glide(s, x + cx - ax, y + cy - ay);

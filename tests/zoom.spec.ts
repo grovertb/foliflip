@@ -272,6 +272,18 @@ test('buttons, keys and focus', async ({ page }) => {
   await expect.poll(async () => (await view(page)).index).toBe(1);
 });
 
+test('on its way back to normal size, nothing stops it halfway', async ({ page }) => {
+  await open(page, { viewport: WIDE });
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await rest(page);
+  await page.locator('.foliflip').focus();
+  // Both keys in the same task: the glide has just begun.
+  await page.evaluate(() => { for (const key of ['Escape', 'ArrowRight']) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true })); });
+  await expect.poll(async () => (await view(page)).index).toBe(1);
+  await rest(page);
+  expect((await view(page)).scale).toBe(1);
+});
+
 test('turning the page from the app zooms out, and a resize keeps it in place', async ({ page }) => {
   await open(page);
   await page.getByRole('button', { name: 'Zoom in' }).click();
