@@ -97,9 +97,9 @@ async function touch(page: Page) {
     await send('touchEnd');
     await rest(page);
   };
-  const tap = async (at: P) => {
-    await send('touchStart', [at]);
-    await send('touchEnd');
+  // Sent together: a busy page must not make the gesture longer.
+  const tap = async (at: P, times = 1) => {
+    await Promise.all(Array.from({ length: times }, () => [send('touchStart', [at]), send('touchEnd')]).flat());
   };
   return { send, move, pinch, swipe, tap };
 }
@@ -176,8 +176,7 @@ test('a double tap enlarges at the finger and another one goes back', async ({ p
   await open(page);
   const { tap } = await touch(page);
   const before = await view(page);
-  await tap([100, 300]);
-  await tap([100, 300]);
+  await tap([100, 300], 2);
   await rest(page);
   const after = await view(page);
   expect(after.scale).toBeCloseTo(2.5, 2);
@@ -185,8 +184,7 @@ test('a double tap enlarges at the finger and another one goes back', async ({ p
   // At rest it has no layer of its own, so the browser draws it sharp.
   expect(await page.locator('.ff-stage>div').evaluate((el) => el.style.willChange)).toBe('');
   await page.waitForTimeout(400);
-  await tap([200, 300]);
-  await tap([200, 300]);
+  await tap([200, 300], 2);
   await rest(page);
   expect(await view(page)).toEqual(before);
 });
@@ -218,8 +216,9 @@ test('asks for the sharpest image above 1.5 times, for one page, and lets it go'
   await page.mouse.move(400, 300);
   await page.keyboard.down('Control');
   await page.mouse.wheel(0, -25);
+  await expect.poll(async () => (await view(page)).scale).toBeCloseTo(1.28, 2);
+  // Time for the zoom to rest: that is when it would ask for the image.
   await page.waitForTimeout(300);
-  expect((await view(page)).scale).toBeCloseTo(1.28, 2);
   expect(big()).toEqual([]);
   for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -25);
   await page.keyboard.up('Control');

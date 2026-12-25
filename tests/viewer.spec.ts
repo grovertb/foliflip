@@ -20,6 +20,11 @@ const idle = async (page: Page) => {
     return count('start') === count('end');
   });
 };
+/** From here on, time only passes with page.clock.runFor(): the test machine does not decide where the sheet is. */
+const stopClock = async (page: Page) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
+};
 /** The whole book in client coordinates. */
 const bookBox = async (page: Page) => (await page.locator('.ff-book').boundingBox())!;
 
@@ -34,14 +39,14 @@ async function drag(page: Page, from: [number, number], to: [number, number], { 
 }
 
 /** Real touch input: the browser decides whether it scrolls, as on a phone. */
-async function swipe(page: Page, from: [number, number], to: [number, number], { steps = 10, pause = 16, release = true } = {}) {
+async function swipe(page: Page, from: [number, number], to: [number, number], { steps = 10, pause = 16, release = true, clock = false } = {}) {
   test.skip(test.info().project.name !== 'chromium', 'Only Chromium lets a test touch the screen');
   const cdp = await page.context().newCDPSession(page);
   const send = (type: string, x?: number, y?: number) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: x === undefined ? [] : [{ x, y: y! }] });
   await send('touchStart', ...from);
   for (let i = 1; i <= steps; i++) {
     await send('touchMove', from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps);
-    await page.waitForTimeout(pause);
+    await (clock ? page.clock.runFor(pause) : page.waitForTimeout(pause));
   }
   if (release) await send('touchEnd');
   return { cdp, send };
@@ -130,17 +135,19 @@ test.describe('two pages', () => {
     await open(page, '?page=3');
     const b = await bookBox(page);
     await page.mouse.move(b.x + b.width * 0.5, b.y + b.height * 0.5);
+    await stopClock(page);
     await page.evaluate(() => (window as any).example.viewer.next());
-    await page.waitForTimeout(380);
+    await page.clock.runFor(380);
     const back = () => page.evaluate(() => document.querySelector<HTMLElement>('.ff-page[aria-label="Page 6 of 16"]')!.style.transform.match(/-?[\d.e-]+/g)!.map(Number));
     await page.mouse.down();
-    await page.waitForTimeout(60);
+    await page.clock.runFor(60);
     const a = await back();
-    await page.waitForTimeout(200);
+    await page.clock.runFor(200);
     const z = await back();
     expect(Math.hypot(a[4]! - z[4]!, a[5]! - z[5]!)).toBeLessThan(1);
     // A tap lets it go on.
     await page.mouse.up();
+    await page.clock.runFor(1000);
     await idle(page);
     expect((await state(page)).visible).toEqual([5, 6]);
   });
@@ -290,16 +297,19 @@ test.describe('one page, touch', () => {
     await open(page, '?page=3', PHONE);
     const b = await bookBox(page);
     const y = b.y + 250;
+    await stopClock(page);
     for (let i = 0; i < 4; i++) {
-      await swipe(page, [b.x + W * 0.8, y], [b.x + W * 0.35, y], { steps: 5 });
-      await page.waitForTimeout(110);
+      await swipe(page, [b.x + W * 0.8, y], [b.x + W * 0.35, y], { steps: 5, clock: true });
+      await page.clock.runFor(110);
     }
+    await page.clock.runFor(1000);
     await idle(page);
     expect((await state(page)).visible).toEqual([7]);
     // One forward and, with the sheet still in the air, one back.
-    await swipe(page, [b.x + W * 0.8, y], [b.x + W * 0.35, y], { steps: 5 });
-    await page.waitForTimeout(110);
-    await swipe(page, [b.x + W * 0.4, y], [b.x + W * 0.85, y], { steps: 5 });
+    await swipe(page, [b.x + W * 0.8, y], [b.x + W * 0.35, y], { steps: 5, clock: true });
+    await page.clock.runFor(110);
+    await swipe(page, [b.x + W * 0.4, y], [b.x + W * 0.85, y], { steps: 5, clock: true });
+    await page.clock.runFor(1000);
     await idle(page);
     expect((await state(page)).visible).toEqual([7]);
   });
@@ -307,6 +317,7 @@ test.describe('one page, touch', () => {
   test('a sheet taken back at another height keeps its tilt', async ({ page }) => {
     await open(page, '?page=3', PHONE);
     const b = await bookBox(page);
+    await stopClock(page);
     await page.evaluate(() => {
       const paper = document.querySelector<HTMLElement>('.ff-paper')!;
       const tilt: number[] = ((window as any).tilt = []);
@@ -318,8 +329,10 @@ test.describe('one page, touch', () => {
       look();
       (window as any).example.viewer.next();
     });
-    await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('.ff-paper')!.style.opacity || 1) < 0.9);
-    await swipe(page, [b.x + W * 0.3, b.y + b.height / 2], [b.x + W * 0.8, b.y + b.height / 2]);
+    await page.clock.runFor(500);
+    expect(await page.evaluate(() => Number(document.querySelector<HTMLElement>('.ff-paper')!.style.opacity || 1))).toBeLessThan(0.9);
+    await swipe(page, [b.x + W * 0.3, b.y + b.height / 2], [b.x + W * 0.8, b.y + b.height / 2], { clock: true });
+    await page.clock.runFor(1000);
     await idle(page);
     const tilt = await page.evaluate(() => (window as any).tilt as number[]);
     expect(tilt.length).toBeGreaterThan(20);
@@ -331,9 +344,12 @@ test.describe('one page, touch', () => {
   test('what the app asks when a swipe lands the last sheet is not lost', async ({ page }) => {
     await open(page, '?page=14', PHONE);
     const b = await bookBox(page);
+    await stopClock(page);
     await page.evaluate(() => { const { viewer } = (window as any).example; viewer.update({ onPageChange: ({ pageIndex }: { pageIndex: number }) => pageIndex === 15 && viewer.goTo(0) }); viewer.next(); });
-    await page.waitForFunction(() => Number(document.querySelector<HTMLElement>('.ff-paper')!.style.opacity || 1) < 0.9);
-    await swipe(page, [b.x + W * 0.8, b.y + 250], [b.x + W * 0.5, b.y + 250], { steps: 3, pause: 8 });
+    await page.clock.runFor(500);
+    expect(await page.evaluate(() => Number(document.querySelector<HTMLElement>('.ff-paper')!.style.opacity || 1))).toBeLessThan(0.9);
+    await swipe(page, [b.x + W * 0.8, b.y + 250], [b.x + W * 0.5, b.y + 250], { steps: 3, pause: 8, clock: true });
+    await page.clock.runFor(1500);
     await expect.poll(async () => (await state(page)).visible).toEqual([0]);
   });
 
@@ -361,8 +377,7 @@ test.describe('one page, touch', () => {
   test('the sheet fades as it leaves, instead of waiting by the spine', async ({ page }) => {
     await open(page, '?page=3', PHONE);
     // With its own clock, so the test machine does not decide which frames are seen.
-    await page.clock.install({ time: 0 });
-    await page.clock.pauseAt(60_000);
+    await stopClock(page);
     await page.evaluate(() => (window as any).example.viewer.next());
     const seen: number[] = [];
     for (let i = 0; i < 60; i++) {
@@ -611,9 +626,8 @@ test.describe('awkward moments', () => {
   test('autoplay chained to onTurnEnd survives goTo and a resize', async ({ page }) => {
     await open(page);
     await book(page, '{ initialPageIndex: 3, onTurnEnd: () => { if (log.length < 12) v.next(); } }');
-    await page.evaluate(() => (window as any).v.next());
-    await page.waitForTimeout(200);
-    await page.evaluate(() => (window as any).v.goTo(0));
+    // Both from the page, one frame apart: the first sheet is always in the air.
+    await page.evaluate(() => new Promise<void>((done) => { const { v } = window as any; v.next(); requestAnimationFrame(() => { v.goTo(0); done(); }); }));
     await page.waitForTimeout(200);
     await page.setViewportSize({ width: 1000, height: 700 });
     // The last turn starts at the twelfth event, and a slow machine takes its time to end it.
@@ -638,7 +652,7 @@ test.describe('awkward moments', () => {
     await page.mouse.move(b.x + b.width - 30, b.y - 3);
     await page.mouse.up();
     await page.mouse.move(b.x + b.width - 30, 5);
-    await expect(page.locator('.ff-over')).toHaveCSS('visibility', 'hidden', { timeout: 2000 });
+    await expect(page.locator('.ff-over')).toHaveCSS('visibility', 'hidden');
   });
 
   test('the finger decides on the cover too, however late the paper is', async ({ page }) => {
@@ -672,8 +686,7 @@ test.describe('awkward moments', () => {
     expect(await page.evaluate(() => document.querySelector('#box .ff-stage')!.scrollTop)).toBe(0);
     const b = await area(page);
     await drag(page, [b.x + 6, b.y + 6], [b.x + b.width * 0.7, b.y + 30]);
-    await quiet(page);
-    expect(await visible(page)).toEqual([3, 4]);
+    await expect.poll(() => visible(page)).toEqual([3, 4]);
     // A neighbour that is mounted but hidden stays out of sight.
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('#a1')!.closest('.ff-page')!).clipPath)).toBe('inset(50%)');
   });
