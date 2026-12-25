@@ -86,6 +86,9 @@ class Zoom extends ChangeNotifier {
   Offset get _middle => _stage.center(Offset.zero);
   bool get _returning => _ticker.isActive && _goal == _normal;
 
+  /// Enlarged, and not on its way back: what moves the book must not stop it.
+  bool get movable => enlarged && !_returning;
+
   /// The next finger can turn the page.
   bool get canTurn => fingers.isEmpty && (!enlarged || _returning);
 
@@ -115,7 +118,7 @@ class Zoom extends ChangeNotifier {
   // Wheels already go little by little: they move at once.
 
   void scroll(Offset delta) {
-    if (!_returning) _jump((scale, offset - delta));
+    if (movable) _jump((scale, offset - delta));
   }
 
   void scaleAt(Offset at, double factor) =>
@@ -127,6 +130,9 @@ class Zoom extends ChangeNotifier {
   Offset _grip = Offset.zero;
   double _gripScale = 1;
 
+  /// How far beyond the edges a pinch had left the book.
+  Offset _over = Offset.zero;
+
   /// The book is in the hand.
   bool get held => _held;
 
@@ -136,17 +142,19 @@ class Zoom extends ChangeNotifier {
     _held = true;
     _grip = (at - offset) / scale;
     _gripScale = scale;
+    _over = offset - _bound(_view).$2;
   }
 
   /// Takes the point that was grabbed to another place. [loose] goes a little
-  /// beyond the limits, until the fingers leave.
+  /// beyond the limits, until the fingers leave. Otherwise it goes no further
+  /// than where it was grabbed.
   void drag(Offset at, {double factor = 1, bool loose = false}) {
     if (!_held) return;
     final s = loose
         ? (_gripScale * factor).clamp(0.8, _max * 1.2)
-        : (_gripScale * factor).clamp(1.0, _max);
-    final view = (s, at - _grip * s);
-    _place(loose ? view : _bound(view));
+        : (_gripScale * factor).clamp(1.0, math.max<double>(_max, _gripScale));
+    final to = at - _grip * s;
+    _place((s, loose ? to : _bound((s, to - _over)).$2 + _over));
   }
 
   void release([Offset velocity = Offset.zero]) {
@@ -214,7 +222,8 @@ class Zoom extends ChangeNotifier {
   }
 
   /// The page to keep when only one fits.
-  int? get keep => enlarged ? _page : null;
+  int? get keep =>
+      enlarged && viewer.visiblePages.contains(_page) ? _page : null;
 
   /// Place of a page in the stage at normal size.
   Rect _area(int page) => Rect.fromLTWH(
@@ -507,7 +516,7 @@ class ZoomGesture extends OneSequenceGestureRecognizer {
 
   void _padMoved(PointerPanZoomUpdateEvent event) {
     if (!_padHeld) {
-      final moves = zoom.enlarged && event.localPan.distance > 1;
+      final moves = zoom.movable && event.localPan.distance > 1;
       if (!moves && (event.scale - 1).abs() < 0.03) return;
       resolvePointer(event.pointer, GestureDisposition.accepted);
       if (!_won.contains(event.pointer) || _fingers.isNotEmpty) return;

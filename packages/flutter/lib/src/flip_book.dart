@@ -336,7 +336,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   void _showFocused() {
     if (!_tabbed) return;
     _tabbed = false;
-    if (!_zoom.enlarged) return;
+    if (!_zoom.movable) return;
     if (_focusedPoint case final point?) _zoom.center(point);
   }
 
@@ -353,6 +353,8 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
         return false;
       case LogicalKeyboardKey.escape:
         _zoom.to(1);
+      case _ when !_zoom.movable:
+        return false;
       case LogicalKeyboardKey.arrowLeft:
         _zoom.move(0.3, 0);
       case LogicalKeyboardKey.arrowRight:
