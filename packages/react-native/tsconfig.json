@@ -1,0 +1,7 @@
+{
+  "extends": "../../tsconfig.json",
+  // Without the DOM: its types and the ones of React Native share names.
+  "compilerOptions": { "lib": ["ES2022"], "types": ["react-native", "node"] },
+  "include": ["src", "test"],
+  "exclude": []
+}

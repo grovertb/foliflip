@@ -1,0 +1,100 @@
+import type { ReactElement, ReactNode } from 'react';
+import type { ImageStyle, StyleProp, ViewStyle } from 'react-native';
+import type { Book, Hotspot } from '@foliflip/fold/book';
+
+export interface PageChange {
+  /** The last page asked for or, after a gesture or a button, the first visible one. */
+  pageIndex: number;
+  visiblePages: number[];
+}
+
+export interface TurnStart {
+  /** First visible page before the turn, and the page it leads to. */
+  from: number;
+  to: number;
+}
+
+export interface TurnEnd {
+  pageIndex: number;
+  /** False when the sheet went back. */
+  completed: boolean;
+}
+
+export interface FlipBookError {
+  error: unknown;
+  pageIndex: number;
+}
+
+export interface HotspotTap {
+  hotspot: Hotspot;
+  pageIndex: number;
+  /** Complete address of the link, for the app to open. Null when it only has data, or goes to a page of the book. */
+  href: string | null;
+}
+
+export interface Labels {
+  /** Name of the book for screen readers. Default: its title. */
+  book: string;
+  previous: string;
+  next: string;
+  /** Page numbers start at 1. Gets one number, or two when a pair is visible. */
+  pages: (numbers: number[], total: number) => string;
+}
+
+/** What `renderImage` has to pass to the image component. */
+export interface PageImage {
+  source: { uri: string };
+  style: ImageStyle;
+  onError: () => void;
+}
+
+export interface TurnOptions {
+  animate?: boolean;
+}
+
+/** What a ref to the component gives. */
+export interface FlipBookController {
+  /** Last page asked for, from 0. */
+  readonly pageIndex: number;
+  next(options?: TurnOptions): void;
+  prev(options?: TurnOptions): void;
+  goTo(pageIndex: number, options?: TurnOptions): void;
+}
+
+export interface FlipBookProps {
+  /** The parsed JSON of a book. Use this, or pageCount and renderPage. A bad book throws a BookError. */
+  book?: Book;
+  /** Address of that JSON: its images and links are relative to it. */
+  baseUrl?: string;
+  pageCount?: number;
+  /** Content of a page. Pages far from the open one are unmounted and lose their state. */
+  renderPage?: (pageIndex: number) => ReactNode;
+  /** Width divided by height. Default: 0.7071, an A4 sheet. A book uses the one of its first page. */
+  pageAspectRatio?: number;
+  /** Starts at 0. Only read when the viewer is created. */
+  initialPageIndex?: number;
+  /** Default: "auto", two pages from about 750 points wide when they fit. */
+  spread?: 'auto' | 'single' | 'double';
+  /** Reading direction. Default: the one of the book, or "ltr". */
+  direction?: 'ltr' | 'rtl';
+  /** The first page stands alone, as the cover of a book. Default: what the book says, or true. */
+  cover?: boolean;
+  /** Default: true. */
+  drag?: boolean;
+  /** Turns the page with a tap on it. Default: false, because pages can have buttons. */
+  tapToTurn?: boolean;
+  /** Default: "auto", which follows the setting of the phone. */
+  motion?: 'auto' | 'full' | 'reduced';
+  /** Previous and next buttons. Default: true. */
+  controls?: boolean;
+  labels?: Partial<Labels>;
+  /** Draws the images of a book with another component, such as the one of expo-image. */
+  renderImage?: (image: PageImage) => ReactElement;
+  /** The box needs a height. */
+  style?: StyleProp<ViewStyle>;
+  onPageChange?: (event: PageChange) => void;
+  onHotspotTap?: (event: HotspotTap) => void;
+  onTurnStart?: (event: TurnStart) => void;
+  onTurnEnd?: (event: TurnEnd) => void;
+  onError?: (event: FlipBookError) => void;
+}

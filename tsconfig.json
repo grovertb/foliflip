@@ -14,7 +14,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "jsx": "react-jsx",
-    "paths": { "@foliflip/fold": ["./packages/fold/src/index.ts"], "foliflip": ["./packages/web/src/index.ts"], "foliflip/hotspots": ["./packages/web/src/hotspots.ts"], "foliflip/zoom": ["./packages/web/src/zoom.ts"], "@foliflip/react": ["./packages/react/src/index.tsx"], "@foliflip/pdf": ["./packages/pdf/src/index.ts"], "@foliflip/fold/book": ["./packages/fold/src/book.ts"] }
+    "paths": { "@foliflip/fold": ["./packages/fold/src/index.ts"], "foliflip": ["./packages/web/src/index.ts"], "foliflip/hotspots": ["./packages/web/src/hotspots.ts"], "foliflip/zoom": ["./packages/web/src/zoom.ts"], "@foliflip/react": ["./packages/react/src/index.tsx"], "@foliflip/react-native": ["./packages/react-native/src/index.tsx"], "@foliflip/pdf": ["./packages/pdf/src/index.ts"], "@foliflip/fold/book": ["./packages/fold/src/book.ts"] }
   },
-  "include": ["packages/*/src", "packages/*/test", "tests"]
+  "include": ["packages/*/src", "packages/*/test", "tests"],
+  "exclude": ["packages/react-native"]
 }
