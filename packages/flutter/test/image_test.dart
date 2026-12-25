@@ -5,31 +5,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foliflip/foliflip.dart';
 
 import 'support.dart';
-
-/// Records what is asked for, and answers when the test says so.
-class Fake extends ImageProvider<Fake> {
-  const Fake(this.url, this.asked);
-  final String url;
-  final Map<String, Completer<ImageInfo>> asked;
-
-  @override
-  Future<Fake> obtainKey(ImageConfiguration configuration) =>
-      SynchronousFuture(this);
-  @override
-  ImageStreamCompleter loadImage(Fake key, ImageDecoderCallback decode) =>
-      OneFrameImageStreamCompleter((asked[url] ??= Completer()).future);
-  @override
-  bool operator ==(Object other) => other is Fake && other.url == url;
-  @override
-  int get hashCode => url.hashCode;
-}
 
 void main() {
   late Map<String, Completer<ImageInfo>> asked;
@@ -57,7 +38,7 @@ void main() {
     book: book,
     controller: controller,
     baseUrl: baseUrl,
-    imageProvider: (url) => Fake(url, asked),
+    imageProvider: (url) => FakeImage(url, asked),
     onHotspotTap: taps.add,
     onError: errors.add,
   );

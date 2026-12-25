@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foliflip/foliflip.dart';
@@ -5,6 +8,24 @@ import 'package:foliflip/src/paint.dart';
 import 'package:foliflip/src/viewer.dart';
 
 const aspect = 1080 / 1512;
+
+/// Records what is asked for, and answers when the test says so.
+class FakeImage extends ImageProvider<FakeImage> {
+  const FakeImage(this.url, this.asked);
+  final String url;
+  final Map<String, Completer<ImageInfo>> asked;
+
+  @override
+  Future<FakeImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+  @override
+  ImageStreamCompleter loadImage(FakeImage key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter((asked[url] ??= Completer()).future);
+  @override
+  bool operator ==(Object other) => other is FakeImage && other.url == url;
+  @override
+  int get hashCode => url.hashCode;
+}
 
 /// A page with a button that keeps its own count.
 class LivePage extends StatefulWidget {
@@ -89,6 +110,7 @@ FlipBook pagesOf(
   bool? cover,
   bool drag = true,
   bool tapToTurn = false,
+  bool zoom = true,
   bool controls = true,
   int initialPageIndex = 0,
   FlipBookMotion motion = FlipBookMotion.auto,
@@ -107,6 +129,7 @@ FlipBook pagesOf(
   cover: cover,
   drag: drag,
   tapToTurn: tapToTurn,
+  zoom: zoom,
   controls: controls,
   initialPageIndex: initialPageIndex,
   motion: motion,

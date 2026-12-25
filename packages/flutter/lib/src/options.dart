@@ -32,6 +32,8 @@ class FlipBookLabels {
     this.previous = 'Previous page',
     this.next = 'Next page',
     this.pages = _pages,
+    this.zoomIn = 'Zoom in',
+    this.zoomOut = 'Zoom out',
   });
 
   /// Accessible name of the viewer. Default: the title of the book.
@@ -45,6 +47,12 @@ class FlipBookLabels {
 
   /// Page numbers start at 1. Gets one number, or two when a pair is visible.
   final String Function(List<int> numbers, int total) pages;
+
+  /// Name of the button that enlarges the book.
+  final String zoomIn;
+
+  /// Name of the button that makes it smaller again.
+  final String zoomOut;
 
   static String _pages(List<int> n, int total) => n.length > 1
       ? 'Pages ${n[0]} and ${n[1]} of $total'

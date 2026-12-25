@@ -77,12 +77,21 @@ It is [the same file](https://github.com/grovertb/foliflip/blob/main/docs/books.
 | `cover` | the book's, or `true` | The first page stands alone |
 | `drag` | `true` | |
 | `tapToTurn` | `false` | Pages can have buttons |
+| `zoom` | `true` | See below |
 | `motion` | `auto` | Follows the setting of the device; `full` or `reduced` |
-| `controls` | `true` | Previous and next buttons, with the page number |
+| `controls` | `true` | Previous, next and zoom buttons, with the page number |
 | `labels` | English | `FlipBookLabels`, to translate the texts |
 | `onPageChange`, `onTurnStart`, `onTurnEnd` | | |
 
 A vertical move scrolls what is around the book, unless it starts on a corner. A map or a slider inside a page may lose the drag to the sheet: give it an `EagerGestureRecognizer`.
+
+## Zoom
+
+Pinch, double tap, two buttons, the `+`, `-` and `Escape` keys, the trackpad, and Ctrl with the wheel, up to 4 times. While enlarged, one finger, the wheel or the arrows move the book and never turn it. Turning with a button, the controller or Page Down goes back to normal size.
+
+Above 1.5 times it asks for the largest image of the page, only for that page, and lets it go afterwards. Give it one of 2160 pixels with `"use": "zoom"`, so that it is not used before. Live pages are sharp as they are.
+
+A double tap on a hotspot or on a button of a page does not zoom, so they answer at once. With `tapToTurn` no double tap does. Turn it all off with `zoom: false`.
 
 ## Accessibility
 
@@ -92,7 +101,7 @@ If you hide the buttons with `controls: false`, give others that call `next()` a
 
 ## Not included
 
-Zoom, PDF files and the corner that lifts when the mouse gets close, which the web viewer has. Images with `"use": "zoom"` are ignored.
+PDF files and the corner that lifts when the mouse gets close, which the web viewer has.
 
 Needs Flutter 3.38.1 or later. The [example](example) is a catalogue in one page, two pages and right to left.
 
