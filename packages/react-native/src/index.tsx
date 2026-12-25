@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
 import { AccessibilityInfo, I18nManager, Platform, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedProps, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
@@ -66,7 +66,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
   const press = useRef<Touch | null>(null);
   const tapped = useRef<Touch | null>(null);
 
-  /** Tells the app when the page changes, but not about the first one. The live region of the page number is only for Android. */
+  /** Tells the app when the page changes, but not about the first one. The live region of the page number is only for Android, and goes away with the controls. */
   const report = (asked = false) => {
     const { props, layout, index, text } = now.current;
     if (!layout.W || !layout.count) return;
@@ -76,7 +76,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     const initial = reported.current === `${index},`;
     reported.current = key;
     if (initial) return;
-    if (asked && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(text.pages(visiblePages.map((i) => i + 1), layout.count));
+    if (asked && (Platform.OS === 'ios' || props.controls === false)) AccessibilityInfo.announceForAccessibility(text.pages(visiblePages.map((i) => i + 1), layout.count));
     props.onPageChange?.({ pageIndex: index, visiblePages });
   };
   const [events] = useState<TurnEvents>(() => {
@@ -102,7 +102,13 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     };
   });
 
-  const system = useReducedMotion();
+  // Reanimated only knows how the setting was when the app started.
+  const [system, setSystem] = useState(useReducedMotion());
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled().then(setSystem);
+    const listener = AccessibilityInfo.addEventListener('reduceMotionChanged', setSystem);
+    return () => listener.remove();
+  }, []);
   const reduced = props.motion === 'reduced' || (props.motion !== 'full' && system);
   const turn = useTurn(layout, index, { drag: props.drag !== false, reduced, zoom, enlarged }, events);
   const { actions } = turn;

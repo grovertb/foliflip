@@ -2,7 +2,7 @@ import { createRef, useState } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FlipBook, type Book, type FlipBookController, type FlipBookProps } from '../src/index.tsx';
-import { Platform, play, said } from './native.tsx';
+import { calm, pending, Platform, play, said } from './native.tsx';
 
 beforeAll(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -221,6 +221,43 @@ describe('FlipBook', () => {
     v.resize(1200); // nobody asked for this one
     Platform.OS = 'android';
     expect(said).toEqual(['Page 3 of 300', 'Page 10 of 300']);
+  });
+  it('announces on Android too when there is no page number', () => {
+    said.length = 0;
+    const v = open(live({ controls: false }));
+    act(() => v.ref.current!.next());
+    v.wait();
+    expect(said).toEqual(['Page 2 of 300']);
+  });
+  it('follows the setting of reduced motion while the app is open', () => {
+    calm.listeners.clear();
+    const v = open(live());
+    const moves = () => {
+      v.press('Next page');
+      const moving = pending() > 0;
+      v.wait();
+      return moving;
+    };
+    expect(moves()).toBe(true);
+    act(() => calm.listeners.forEach((tell) => tell(true)));
+    expect(moves()).toBe(false);
+    v.update({ motion: 'full' });
+    expect(moves()).toBe(true);
+    act(() => v.tree.unmount());
+    expect(calm.listeners.size).toBe(0);
+  });
+  it('reads the setting again when the viewer opens', async () => {
+    calm.now = true; // Reanimated still says no
+    const v = open(live());
+    await act(async () => {});
+    v.press('Next page');
+    calm.now = false;
+    expect([pending(), v.ref.current!.pageIndex]).toEqual([0, 1]);
+  });
+  it('gives the language of the book to its pages and its hotspots', () => {
+    const v = open({ book: { ...book, lang: 'es' } });
+    const named = v.tree.root.findAll((n) => n.props.accessibilityLanguage === 'es' && typeof n.type === 'string');
+    expect(named.slice(0, 3).map((n) => n.props.accessibilityLabel)).toEqual(['Drills 1', 'Go to page 9', 'Shop']);
   });
   it('rejects bad options', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
