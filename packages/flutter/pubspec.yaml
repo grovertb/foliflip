@@ -7,7 +7,7 @@ issue_tracker: https://github.com/grovertb/foliflip/issues
 topics: [flipbook, page-flip, catalogue, widget]
 environment:
   sdk: ^3.10.0
-  flutter: ">=3.38.0"
+  flutter: ">=3.38.1"
 dependencies:
   flutter:
     sdk: flutter

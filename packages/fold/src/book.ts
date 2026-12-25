@@ -72,7 +72,7 @@ export function resolveUrl(url: string, base = ''): string {
   if (scheme(url)) return url;
   const [, origin = '', folder = ''] = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)?([^?#]*)/i.exec(base)!;
   if (!url || url[0] === '#' || url[0] === '?') return origin + folder + url;
-  const [, path = '', rest = ''] = /^([^?#]*)(.*)$/.exec(url[0] === '/' ? url : folder.replace(/[^/]*$/, '') + url)!;
+  const [, path = '', rest = ''] = /^([^?#]*)(.*)$/.exec(url[0] === '/' ? url : folder.slice(0, folder.lastIndexOf('/') + 1) + url)!;
   const out: string[] = [];
   const parts = path.split('/');
   // An absolute path keeps its first slash, however many ".." follow.

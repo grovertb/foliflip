@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [3.38.0, 3.44.0] # the oldest one supported, and the one used every day
+        version: [3.38.1, 3.44.0] # the oldest one supported, and the one used every day
     defaults:
       run:
         working-directory: packages/flutter

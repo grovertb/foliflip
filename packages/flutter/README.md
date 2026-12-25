@@ -94,7 +94,7 @@ If you hide the buttons with `controls: false`, give others that call `next()` a
 
 Zoom, PDF files and the corner that lifts when the mouse gets close, which the web viewer has. Images with `"use": "zoom"` are ignored.
 
-Needs Flutter 3.38 or later. The [example](example) is a catalogue in one page, two pages and right to left.
+Needs Flutter 3.38.1 or later. The [example](example) is a catalogue in one page, two pages and right to left.
 
 ## License
 

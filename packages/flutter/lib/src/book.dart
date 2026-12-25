@@ -158,7 +158,7 @@ String resolveUrl(String url, [String base = '']) {
   }
   final whole = url[0] == '/'
       ? url
-      : folder.replaceFirst(RegExp(r'[^/]*$'), '') + url;
+      : folder.substring(0, folder.lastIndexOf('/') + 1) + url;
   final cut = whole.indexOf(RegExp('[?#]'));
   final rest = cut < 0 ? '' : whole.substring(cut);
   final parts = (cut < 0 ? whole : whole.substring(0, cut)).split('/');
