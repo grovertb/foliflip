@@ -33,8 +33,9 @@ try {
     // Relative paths: GNU tar takes the "C:" of Windows for a server.
     run(`tar -xzf "../packed/${file}"`, dir);
     const manifest = readFileSync(join(dir, 'package/package.json'), 'utf8');
-    const { name } = JSON.parse(manifest);
+    const { name, ...fields } = JSON.parse(manifest);
     files[name] = path;
+    for (const field of ['homepage', 'bugs', 'repository', 'license']) if (!fields[field]) fail(`${name} has no "${field}"`);
     if (manifest.includes('"workspace:')) fail(`${name} has "workspace:" and could not be installed`);
     for (const needed of ['LICENSE', 'README.md', 'dist']) if (!readdirSync(join(dir, 'package')).includes(needed)) fail(`${name} has no ${needed}`);
     run(`npx publint "${join(dir, 'package')}" --strict`, root);
