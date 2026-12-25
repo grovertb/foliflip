@@ -46,6 +46,7 @@ export async function show(element: HTMLElement, file: Blob | string) {
 | Option | |
 |---|---|
 | `rendererSrc` | Draws the pages in a worker, so the sheet stays smooth. Without it they are drawn on the main thread. |
+| `links` | `false` leaves the links of the file out. |
 | `password` | When it is missing or wrong, `openPdf` fails with an error named `PasswordException`. |
 | `signal` | Stops opening. Use it when a second file is chosen before the first one is ready. |
 | `onProgress` | Bytes read and total. |
@@ -53,7 +54,19 @@ export async function show(element: HTMLElement, file: Blob | string) {
 
 Each page is drawn at the width of the screen, up to 2.4 pixels per point, and kept as an image. With the zoom plugin, only the enlarged page is drawn larger, at 2160 pixels or more.
 
-The sheet has the proportions of the first page. Pages with others are centered in it. Links and text of the PDF cannot be used yet.
+The sheet has the proportions of the first page. Pages with others are centered in it. The text of the PDF cannot be selected or copied yet.
+
+## Links
+
+The links of the file work, also with the keyboard, with zoom and for screen readers. There is nothing to add: `hotspots()` is not needed, and `onHotspotTap` is not called for them.
+
+- The ones to a page of the same file, as in an index, turn to it.
+- `http` and `https` open in another tab, that cannot reach yours. `mailto` and `tel` open their app. Any other address is left out.
+- Buttons made with JavaScript, attached files and actions such as "next page" are left out too.
+
+The name of a link is its description in the file, or the words under it. Without them, it is the address, or `#5` for page 5: ask whoever makes the PDF for descriptions where a picture is a link.
+
+If you call `source.renderPage` from your own function, pass on the third argument whole: the links use its `goTo`.
 
 ## Browsers
 

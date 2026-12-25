@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { linksPdf } from '../packages/pdf/test/links-pdf.ts';
 
 test.use({ baseURL: 'http://localhost:4330' });
 
@@ -56,6 +57,16 @@ test('a PDF opens and nothing is sent', async ({ page }) => {
   await expect(page.locator('#message')).toContainText('It has not left your device', { timeout: 15000 });
   await expect(page.locator('.ff-page:not([inert]) .ff-content > img').first()).toBeVisible({ timeout: 15000 });
   expect(sent).toEqual([]);
+});
+
+test('the links of a PDF work in the demo', async ({ page, context }) => {
+  await context.route('https://shop.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Shop' }));
+  await page.goto('/es/demo/');
+  await page.locator('#file').setInputFiles({ name: 'links.pdf', mimeType: 'application/pdf', buffer: Buffer.from(linksPdf()) });
+  const [shop] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'The shop' }).click({ timeout: 15000 })]);
+  await expect(shop).toHaveURL('https://shop.test/rice?a=1');
+  await page.getByRole('button', { name: 'Chapter one' }).click();
+  await expect(page.getByRole('group', { name: 'Página 3 de 7' })).toBeVisible();
 });
 
 test('without JavaScript the pages can be read', async ({ browser }) => {

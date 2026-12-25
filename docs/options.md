@@ -13,7 +13,7 @@ Give a `book`, or `pageCount` with `renderPage`.
 | `book` | | The JSON of a [book](books.md) |
 | `baseUrl` | The current page | Address of that JSON. Its images are relative to it |
 | `pageCount` | | |
-| `renderPage(pageIndex, element, { signal })` | | Fills an element. `signal` is aborted when the page goes away |
+| `renderPage(pageIndex, element, { signal, goTo })` | | Fills an element. `signal` is aborted when the page goes away. `goTo(pageIndex)` turns to another page, for the links inside this one |
 | `renderZoom(pageIndex, element, { signal })` | | With the zoom plugin, draws a sharper page over an enlarged one. Returns a promise |
 | `pageAspectRatio` | `0.7071` | Width divided by height. A book uses the one of its first page |
 | `plugins` | `[]` | `zoom()`, `hotspots()`. Only read at the start |

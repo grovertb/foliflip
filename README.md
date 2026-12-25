@@ -42,7 +42,7 @@ The container needs its own height. For pages made of images, with places to tap
 |---|---|---:|
 | [`foliflip`](packages/web/README.md) | The viewer, no framework. `foliflip/zoom` and `foliflip/hotspots` are optional | 9.1 kB, zoom 3.2, hotspots 0.7 |
 | [`@foliflip/react`](packages/react/README.md) | React component, with server rendering | 1.9 kB |
-| [`@foliflip/pdf`](packages/pdf/README.md) | Opens a PDF in the browser, without uploading it | 2 kB, and PDF.js when a file is opened |
+| [`@foliflip/pdf`](packages/pdf/README.md) | Opens a PDF in the browser, without uploading it | 3 kB, and PDF.js when a file is opened |
 | [`@foliflip/react-native`](packages/react-native/README.md) | React Native component. Early version, without PDF. [Guide](docs/react-native.md) | 9.4 kB |
 | [`foliflip` for Flutter](packages/flutter/README.md) | Flutter widget. Early version, without PDF. [Guide](docs/flutter.md) | |
 | [`@foliflip/fold`](packages/fold/README.md) | Only the geometry and the spring | 0.8 kB |

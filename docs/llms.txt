@@ -19,6 +19,6 @@ On the web, the container needs a height of its own, and `foliflip/style.css` mu
 
 - [foliflip](../packages/web/README.md): the viewer, zoom and hotspots
 - [@foliflip/react](../packages/react/README.md): React component and Next.js
-- [@foliflip/pdf](../packages/pdf/README.md): opens a PDF, and the files to copy
+- [@foliflip/pdf](../packages/pdf/README.md): opens a PDF whose links work, and the files to copy
 - [@foliflip/react-native](../packages/react-native/README.md): React Native component, without PDF
 - [foliflip for Flutter](../packages/flutter/README.md): Flutter widget, without PDF

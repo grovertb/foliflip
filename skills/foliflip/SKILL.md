@@ -102,5 +102,6 @@ Neither is published yet: the guides say how to use them from a copy of the repo
 - **A hotspot does nothing:** `hotspots()` is not in `plugins`. That list is only read when the viewer is created.
 - **React starts the book again or loads its images twice:** `book` is a new object in each render. Create it outside, or with `useMemo`.
 - **A form in a page is lost:** pages far from the open one are removed. Keep their data outside.
+- **The links of a PDF:** they work on their own, without `hotspots()`. Turn them off with `links: false` in `openPdf`.
 - **A PDF shows blank photos:** the folder `wasm` of `pdfjs-dist` was not copied. See the README of `@foliflip/pdf`.
 - Pages start at 0 in the code.
