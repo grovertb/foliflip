@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,6 +147,45 @@ void main() {
     await t.tapAt(spot);
     await t.pumpAndSettle();
     expect(taps, hasLength(before));
+    semantics.dispose();
+  });
+
+  testWidgets('a page is read in order, in the language of the book', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    final controller = FlipBookController();
+    addTearDown(controller.dispose);
+    await open(t, viewer(example, controller: controller));
+    controller.goTo(2, animate: false);
+    await t.pump();
+    final nodes = t.semantics
+        .simulatedAccessibilityTraversal(
+          startNode: find.semantics.byLabel('Catálogo de ejemplo'),
+          endNode: find.semantics.byLabel('Previous page'),
+        )
+        .toList();
+    expect(nodes.map((n) => n.label), [
+      'Catálogo de ejemplo',
+      'Page 3 of 3',
+      'Herramientas eléctricas: dos taladros',
+      startsWith('Herramientas eléctricas. Taladro'),
+      'Taladro percutor 650 W, S/ 189',
+      'Taladro inalámbrico 12 V, S/ 249',
+      'Llamar para hacer un pedido',
+      'Zoom out',
+      'Previous page',
+    ]);
+    // The other texts are in the language of the app.
+    const book = Locale('es', 'PE');
+    expect(
+      [for (final n in nodes) n.getSemanticsData().locale == book],
+      [false, false, true, true, true, true, true, false, false],
+    );
+    expect(
+      nodes.first.attributedLabel.attributes.single,
+      isA<LocaleStringAttribute>().having((a) => a.locale, 'locale', book),
+    );
     semantics.dispose();
   });
 

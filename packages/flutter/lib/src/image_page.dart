@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/widgets.dart';
 
 import 'book.dart';
@@ -17,6 +18,7 @@ class ImagePage extends StatelessWidget {
     required this.image,
     required this.onError,
     required this.onHotspot,
+    required this.locale,
   });
 
   final BookPage page;
@@ -31,6 +33,9 @@ class ImagePage extends StatelessWidget {
   final void Function(Object error) onError;
   final void Function(Hotspot hotspot) onHotspot;
 
+  /// Language of the book.
+  final Locale? locale;
+
   @override
   Widget build(BuildContext context) {
     final ratio = page.width / page.height;
@@ -38,7 +43,7 @@ class ImagePage extends StatelessWidget {
       ..sort((a, b) => a.width - b.width);
     // A page with other proportions is centered, not stretched. Hotspots
     // follow the image.
-    return Center(
+    final content = Center(
       child: FractionallySizedBox(
         widthFactor: math.min(1, ratio / sheetRatio),
         heightFactor: math.min(1, sheetRatio / ratio),
@@ -49,6 +54,8 @@ class ImagePage extends StatelessWidget {
             children: [
               if (images.isNotEmpty)
                 Semantics(
+                  // All of them share the place, so their order must be said.
+                  sortKey: const OrdinalSortKey(0),
                   image: true,
                   label: page.alt,
                   child: ValueListenableBuilder(
@@ -70,6 +77,7 @@ class ImagePage extends StatelessWidget {
                 IgnorePointer(
                   child: Semantics(
                     container: true,
+                    sortKey: const OrdinalSortKey(1),
                     label: text,
                     child: const SizedBox.expand(),
                   ),
@@ -82,6 +90,7 @@ class ImagePage extends StatelessWidget {
                   height: spot.h * box.maxHeight,
                   child: Tappable(
                     label: spot.label,
+                    sortKey: const OrdinalSortKey(2),
                     link: spot.href != null && !spot.href!.startsWith('#'),
                     onTap: () => onHotspot(spot),
                   ),
@@ -90,6 +99,12 @@ class ImagePage extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      localeForSubtree: locale,
+      child: content,
     );
   }
 }

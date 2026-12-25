@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -23,6 +24,9 @@ const _paper = Color(0xFFFDFCF8);
 /// Its listeners run when the page changes. While no viewer uses it, the
 /// methods do nothing. Call [dispose] when it is no longer needed.
 class FlipBookController extends ChangeNotifier {
+  /// Creates a controller for one viewer.
+  FlipBookController();
+
   _FlipBookState? _state;
 
   /// The last page asked for or, after a gesture or a button, the first
@@ -189,6 +193,16 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   /// The Tab key is moving the focus.
   bool _tabbed = false;
 
+  /// The page number a screen reader knows.
+  String? _known;
+
+  /// The one it must read now, where it cannot be told directly.
+  String? _live;
+  Timer? _quiet;
+
+  /// The one it read by itself, when the page number was adjusted.
+  String? _heard;
+
   int get _count => _book?.pages.length ?? widget.pageCount ?? 0;
   bool get _rtl => (widget.direction ?? _book?.direction) == TextDirection.rtl;
   bool get _cover => widget.cover ?? _book?.cover ?? true;
@@ -216,7 +230,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _read();
+    _parse();
     _viewer = Viewer(
       this,
       initialPageIndex: widget.initialPageIndex,
@@ -230,12 +244,17 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       }),
       onFade: () => _fade.forward(from: 0.2),
       onPageChange: (event) => _outsideBuild(() {
+        _announce(_label(event.visiblePages));
         widget.controller?._changed();
         widget.onPageChange?.call(event);
       }),
       onTurnStart: (event) =>
           _outsideBuild(() => widget.onTurnStart?.call(event)),
-      onTurnEnd: (event) => _outsideBuild(() => widget.onTurnEnd?.call(event)),
+      onTurnEnd: (event) {
+        // The page that was read did not come.
+        if (!event.completed) _heard = null;
+        _outsideBuild(() => widget.onTurnEnd?.call(event));
+      },
     );
     _zoom = Zoom(
       this,
@@ -255,7 +274,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       if (old.controller?._state == this) old.controller?._state = null;
       widget.controller?._state = this;
     }
-    if (!identical(widget.book, old.book)) _read();
+    if (!identical(widget.book, old.book)) _parse();
     _contents.clear();
     if (_count != _viewer.count ||
         _rtl != _viewer.rtl ||
@@ -274,6 +293,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   @override
   void dispose() {
     if (widget.controller?._state == this) widget.controller?._state = null;
+    _quiet?.cancel();
     FocusManager.instance.removeListener(_showFocused);
     _zoom.dispose();
     _viewer.dispose();
@@ -282,7 +302,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  void _read() {
+  void _parse() {
     _book = null;
     _problem = null;
     if (widget.book == null) return;
@@ -303,6 +323,40 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
     scheduler.addPostFrameCallback((_) {
       if (mounted) run();
     });
+  }
+
+  /// Tells the screen reader the new page number.
+  void _announce(String text) {
+    if (text == _known) return;
+    final heard = text == _heard;
+    _known = text;
+    _heard = null;
+    // Android wants a live region instead of an announcement.
+    if (!(MediaQuery.maybeSupportsAnnounceOf(context) ?? false)) {
+      _quiet?.cancel();
+      // Once read, it goes away: it would be a second stop on the page number.
+      _quiet = Timer(const Duration(seconds: 1), () {
+        setState(() => _live = null);
+      });
+      return setState(() => _live = heard ? null : text);
+    }
+    if (heard) return;
+    // After the new pages reach the screen reader, which would cut it short.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || text != _known) return;
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        text,
+        Directionality.of(context),
+      ).ignore();
+    });
+  }
+
+  /// Turns the page from the page number. The screen reader reads its new value
+  /// at once.
+  void _adjust(int step) {
+    _heard = _label(_viewer.pagesOf(_viewer.pos + step));
+    _viewer.advance(step);
   }
 
   void _focusChanged() {
@@ -462,6 +516,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       },
       onError: (error) => _failed(error, i),
       onHotspot: (hotspot) => _tapped(book, hotspot, i),
+      locale: _locale,
     );
   }
 
@@ -476,6 +531,23 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
         : Locale(parts.first, parts.length == 2 ? parts[1] : null);
   }
 
+  /// The title is in the language of the book, and the other texts in the one
+  /// of the app.
+  AttributedString get _name {
+    final title = widget.labels.book == null ? _book?.title : null;
+    final locale = _locale;
+    return AttributedString(
+      title ?? widget.labels.book ?? 'Book',
+      attributes: [
+        if (title != null && locale != null)
+          LocaleStringAttribute(
+            range: TextRange(start: 0, end: title.length),
+            locale: locale,
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_problem case final problem?) throw problem;
@@ -486,8 +558,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       child: Semantics(
         container: true,
         explicitChildNodes: true,
-        label: widget.labels.book ?? _book?.title ?? 'Book',
-        localeForSubtree: _locale,
+        attributedLabel: _name,
         child: FocusRing(
           shown:
               _focus.hasPrimaryFocus &&
@@ -528,6 +599,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       _viewer.resize(w, math.max(1, (w / _ratio).roundToDouble()), pair: pair);
       _zoom.layout(Size(box.maxWidth, box.maxHeight - bar));
     }
+    _known ??= _label(_viewer.visiblePages);
     return Column(
       children: [
         Expanded(
@@ -737,37 +809,51 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
     ),
   );
 
-  Widget _bar(Color color) => Directionality(
-    textDirection: _rtl ? TextDirection.rtl : TextDirection.ltr,
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (widget.zoom) _zoomButton(-1, color),
-        _turnButton(widget.labels.previous, -1, color),
-        const SizedBox(width: 12),
-        Flexible(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 150),
-            child: _status(
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  _label(_viewer.visiblePages),
-                  style: TextStyle(
-                    color: color,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+  Widget _bar(Color color) {
+    final direction = _rtl ? TextDirection.rtl : TextDirection.ltr;
+    return Directionality(
+      textDirection: direction,
+      // Without this, a screen reader starts at the left in every book.
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        textDirection: direction,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (widget.zoom) _zoomButton(-1, color),
+            _turnButton(widget.labels.previous, -1, color),
+            const SizedBox(width: 12),
+            Flexible(
+              child: ConstrainedBox(
+                // As tall as the buttons, for a finger that explores.
+                constraints: const BoxConstraints(minWidth: 150, minHeight: 44),
+                child: _status(
+                  Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _label(_viewer.visiblePages),
+                        style: TextStyle(
+                          color: color,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
+            const SizedBox(width: 12),
+            _turnButton(widget.labels.next, 1, color),
+            if (widget.zoom) _zoomButton(1, color),
+          ],
         ),
-        const SizedBox(width: 12),
-        _turnButton(widget.labels.next, 1, color),
-        if (widget.zoom) _zoomButton(1, color),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 
   Widget _turnButton(String label, int step, Color color) => _button(
     label,
@@ -809,16 +895,27 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   /// not the whole book, whose hotspots would be out of reach.
   Widget _status(Widget child) {
     final v = _viewer;
-    return Semantics(
+    final number = Semantics(
       container: true,
-      liveRegion: true,
       slider: true,
       value: _label(v.visiblePages),
       increasedValue: v.canGo(1) ? _label(v.pagesOf(v.pos + 1)) : null,
       decreasedValue: v.canGo(-1) ? _label(v.pagesOf(v.pos - 1)) : null,
-      onIncrease: v.canGo(1) ? () => v.advance(1) : null,
-      onDecrease: v.canGo(-1) ? () => v.advance(-1) : null,
+      onIncrease: v.canGo(1) ? () => _adjust(1) : null,
+      onDecrease: v.canGo(-1) ? () => _adjust(-1) : null,
       child: ExcludeSemantics(child: child),
+    );
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        // A live region is read when its label changes, and the page number has
+        // a value instead. It is below, so that a finger finds the number.
+        if (_live case final live?)
+          Positioned.fill(
+            child: Semantics(container: true, liveRegion: true, label: live),
+          ),
+        number,
+      ],
     );
   }
 }
