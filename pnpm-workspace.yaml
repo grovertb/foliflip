@@ -3,6 +3,7 @@ packages:
   - packages/web
   - packages/react
   - packages/pdf
+  - packages/react-native
   - apps/site
 minimumReleaseAgeExclude:
   - '@rolldown/binding-android-arm-eabi@1.6.0'

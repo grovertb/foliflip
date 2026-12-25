@@ -49,6 +49,9 @@ try {
 
   for (const [name, it] of Object.entries(await import(new URL('../packages/fold/dist/index.js', import.meta.url))))
     if (typeof it === 'function' && !/\{\s*["']worklet["'];/.test(String(it))) fail(`@foliflip/fold: ${name} is not a worklet`);
+  // The turn too: what loses its mark in the build would crash the app.
+  const marks = (files) => files.reduce((sum, file) => sum + (readFileSync(join(root, 'packages/react-native', file), 'utf8').match(/^\s*["']worklet["'];/gm)?.length ?? 0), 0);
+  if (marks(readdirSync(join(root, 'packages/react-native/src')).map((file) => `src/${file}`)) !== marks(['dist/index.js'])) fail('@foliflip/react-native: some worklets lost their mark');
   // Next.js needs it to use the component from the server.
   if (!/^['"]use client['"]/.test(readFileSync(join(root, 'packages/react/dist/index.js'), 'utf8'))) fail('@foliflip/react lost "use client"');
 
@@ -76,6 +79,17 @@ export const page = <FlipBook book={book} />;
   );
   for (const resolution of ['bundler', 'nodenext'])
     run(`npx tsc --noEmit --strict --jsx react-jsx --target es2022 --lib es2022,dom,dom.iterable --module ${resolution === 'bundler' ? 'esnext' : 'nodenext'} --moduleResolution ${resolution} page.tsx`, app);
+  writeFileSync(
+    join(app, 'native.tsx'),
+    `import { FlipBook, parseBook, type FlipBookController } from '@foliflip/react-native';
+import { createRef } from 'react';
+
+const viewer = createRef<FlipBookController>();
+export const screen = <FlipBook ref={viewer} book={parseBook({})} style={{ flex: 1 }} onHotspotTap={({ href }) => href} />;
+export const go = () => viewer.current?.goTo(2, { animate: false });
+`,
+  );
+  run('npx tsc --noEmit --strict --skipLibCheck --jsx react-jsx --target es2022 --lib es2022 --module esnext --moduleResolution bundler native.tsx', app);
   // A server imports them without a browser.
   writeFileSync(
     join(app, 'server.mjs'),
