@@ -2,7 +2,7 @@
 
 React Native component for FoliFlip, a flipbook viewer with a realistic page fold. No native code of its own: the turn runs on the UI thread with Reanimated, and React hears about it only when it starts and when it ends.
 
-> Early version, not on npm yet. The gestures of a single page come from a prototype tried on an Android phone. The package itself was tried on an Android emulator, with one and two pages and with zoom: it still has to be tried on phones and with screen readers.
+> Early version, not on npm yet. Tried on a 120 Hz Android phone, with one and two pages, right to left and with zoom. It still has to be tried on an iPhone, on a slower phone and with screen readers.
 
 React Native 0.80 or later, with the new architecture and React 19.
 
