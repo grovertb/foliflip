@@ -16,7 +16,7 @@ El contenedor necesita un alto propio. Es el error más común: sin él no se ve
 import { createFlipBook } from 'foliflip';
 import 'foliflip/style.css';
 
-const visor = createFlipBook(document.querySelector<HTMLElement>('#visor')!, {
+createFlipBook(document.querySelector<HTMLElement>('#visor')!, {
   pageCount: 8,
   renderPage(i, elemento) {
     elemento.innerHTML = `<h2>Página ${i + 1}</h2><button>Comprar</button>`;
@@ -42,6 +42,6 @@ Arrastra una esquina, o usa los botones o las flechas. Desde unos 725 px de anch
 
 - En el código las páginas empiezan en 0; en los textos, en 1.
 - Solo existen las páginas abiertas y sus vecinas. Lo que una página deba recordar va fuera de ella.
-- Al quitar el contenedor, llama a `visor.destroy()`.
+- Al quitar el contenedor, llama a `destroy()` en lo que devuelve `createFlipBook`.
 
 El resto de la documentación está [en inglés](../README.md).

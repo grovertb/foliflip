@@ -6,14 +6,14 @@ body:
     id: package
     attributes:
       label: Package
-      options: [foliflip, '@foliflip/react', '@foliflip/pdf', '@foliflip/fold']
+      options: [foliflip, '@foliflip/react', '@foliflip/pdf', '@foliflip/fold', '@foliflip/react-native', Flutter]
     validations:
       required: true
   - type: input
     id: version
     attributes:
       label: Version
-      description: 'The one that "npm ls foliflip" shows'
+      description: 'The one that "npm ls foliflip" shows, or the one in pubspec.lock'
     validations:
       required: true
   - type: input

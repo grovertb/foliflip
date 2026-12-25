@@ -7,6 +7,8 @@
   "license": "MIT",
   "author": "Grover Trujillo Benites",
   "repository": { "type": "git", "url": "git+https://github.com/grovertb/foliflip.git", "directory": "packages/pdf" },
+  "homepage": "https://github.com/grovertb/foliflip#readme",
+  "bugs": "https://github.com/grovertb/foliflip/issues",
   "type": "module",
   "sideEffects": false,
   "files": ["dist"],

@@ -13,6 +13,8 @@
   "license": "MIT",
   "author": "Grover Trujillo Benites",
   "repository": {
+  "homepage": "https://github.com/grovertb/foliflip#readme",
+  "bugs": "https://github.com/grovertb/foliflip/issues",
     "type": "git",
     "url": "git+https://github.com/grovertb/foliflip.git",
     "directory": "packages/react-native"
