@@ -1,0 +1,7 @@
+/* LIBRARY */
+Grover Trujillo Benites and contributors
+https://github.com/grovertb/foliflip
+
+/* SITE */
+BLANNI
+https://blanni.com

@@ -8,6 +8,9 @@ export default defineConfig({
   workers: 4,
   fullyParallel: true,
   use: { baseURL: 'http://localhost:4320', screenshot: 'only-on-failure' },
-  webServer: { command: 'node examples/web/server.mjs', url: 'http://localhost:4320', reuseExistingServer: true },
+  webServer: [
+    { command: 'node examples/web/server.mjs', url: 'http://localhost:4320', reuseExistingServer: true },
+    { command: 'node apps/site/server.mjs', url: 'http://localhost:4330', reuseExistingServer: true },
+  ],
   projects: [{ name: browser, use: { ...devices[{ chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit: 'Desktop Safari' }[browser]!] } }],
 });
