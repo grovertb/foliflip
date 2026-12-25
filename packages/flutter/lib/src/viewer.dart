@@ -245,11 +245,18 @@ class Viewer extends ChangeNotifier {
         ? -1
         : 0;
     // Alone, a page has no corners to lift next to the spine.
-    return (pair ? c != 0 && canGo(c * side) : c == side) ? c : 0;
+    if (!pair && c != side) return 0;
+    // With a sheet in the air, the open page is still the one before it.
+    return canGo(c * side) || (!pair && turn != null) ? c : 0;
   }
 
+  static bool _steep(Offset d) => d.dx.abs() < d.dy.abs() * 0.6;
+
   /// Sideways the page turns. Up or down, only a corner lifts.
-  bool _turns(Offset d) => d.dx.abs() >= d.dy.abs() * 0.6 || _corner != 0;
+  bool _turns(Offset d) => !_steep(d) || _corner != 0;
+
+  /// The movement up to [p] would lift a corner.
+  bool lifts(Offset p) => !_dragging && _steep(p - _down);
 
   /// The movement up to [p] is for the book, not for something that scrolls.
   bool wants(Offset p) => _dragging || _turns(p - _down);
@@ -284,7 +291,7 @@ class Viewer extends ChangeNotifier {
     if (!_turns(d)) return;
     _open = false;
     // Sideways, a single page goes where the finger goes, also from a corner.
-    final steep = d.dx.abs() < d.dy.abs() * 0.6;
+    final steep = _steep(d);
     final way = (pair || steep) && _corner != 0
         ? _corner
         : d.dx < 0
