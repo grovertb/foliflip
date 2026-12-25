@@ -1,4 +1,4 @@
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FlipBook, type Book, type FlipBookController, type FlipBookProps } from '../src/index.tsx';
@@ -48,6 +48,11 @@ function open(props: FlipBookProps, width = 348) {
 const live = (extra: FlipBookProps = {}): FlipBookProps => ({ pageCount: 300, renderPage: (i) => <b>{`#${i}`}</b>, ...extra });
 const mounted = (tree: ReactTestRenderer) => tree.root.findAll((n) => is(n, 'b')).map((n) => Number(n.children[0]!.toString().slice(1)));
 
+let born = 0;
+/** Shows a number that changes when it loses its state. */
+const Alive = () => <i>{String(useState(() => ++born)[0])}</i>;
+const alive = (tree: ReactTestRenderer) => tree.root.find((n) => is(n, 'i')).children[0];
+
 describe('FlipBook', () => {
   it('turns with the buttons and tells the app in order', () => {
     const v = open(live());
@@ -70,13 +75,44 @@ describe('FlipBook', () => {
     expect(mounted(v.tree)).toEqual([1, 2, 3, 4, 5, 6]);
   });
   it('keeps the page and what it holds when the size changes', () => {
-    const v = open(live({ initialPageIndex: 4 }));
-    const page = () => v.tree.root.findAll((n) => is(n, 'b') && n.children[0] === '#4')[0]!.instance;
-    const before = page();
+    const v = open({ pageCount: 300, initialPageIndex: 4, renderPage: (i) => i === 4 && <Alive /> });
+    const before = alive(v.tree);
     v.resize(1200);
     expect(v.texts()).toEqual(['Pages 4 and 5 of 300']);
-    expect([v.ref.current!.pageIndex, page() === before]).toEqual([4, true]);
+    expect([v.ref.current!.pageIndex, alive(v.tree)]).toEqual([4, before]);
     expect(v.log).toEqual(['page 4 [3,4]']);
+  });
+  it('keeps what the pages hold when the app hides it', () => {
+    const v = open({ pageCount: 3, renderPage: (i) => i === 0 && <Alive /> });
+    const before = alive(v.tree);
+    v.resize(0);
+    v.resize(348);
+    expect(alive(v.tree)).toBe(before);
+  });
+  it('answers in order what is asked for at once', () => {
+    const v = open(live());
+    act(() => {
+      v.ref.current!.goTo(50);
+      v.ref.current!.goTo(1);
+    });
+    v.wait();
+    expect(v.ref.current!.pageIndex).toBe(1);
+    act(() => {
+      v.ref.current!.goTo(50, { animate: false });
+      v.ref.current!.next({ animate: false });
+    });
+    expect(v.ref.current!.pageIndex).toBe(51);
+    v.press('Next page'); // and nothing is left waiting
+    v.wait();
+    expect(v.ref.current!.pageIndex).toBe(52);
+  });
+  it('mounts the page asked for when another sheet is in the air', () => {
+    const v = open(live({ initialPageIndex: 5 }));
+    v.press('Next page');
+    act(() => v.ref.current!.goTo(4));
+    expect(mounted(v.tree)).toEqual([4, 6]);
+    v.wait();
+    expect(v.log.slice(-2)).toEqual(['end 4 true', 'page 4 [4]']);
   });
   it('waits for the book, at the page asked for meanwhile', () => {
     const v = open({ book: undefined });

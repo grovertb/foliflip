@@ -1,5 +1,5 @@
 import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type Ref } from 'react';
-import { I18nManager, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { I18nManager, StyleSheet, View, type GestureResponderEvent, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedProps, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
@@ -44,8 +44,10 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
   );
   const [asked, setAsked] = useState(props.initialPageIndex ?? 0);
   const index = count ? clampPage(asked, count) : asked;
-  /** A page that is far away: it has to be mounted before the sheet that leads to it lifts. */
+  /** The page asked for: it has to be mounted before the sheet that leads to it lifts. */
   const [ahead, setAhead] = useState<{ page: number; animate: boolean } | null>(null);
+  /** Turns asked for before that one leaves, to keep the order. Null when none is about to leave. */
+  const waiting = useRef<(() => void)[] | null>(null);
 
   /** What the events and the methods read, always up to date. */
   const now = useRef({ props, layout, index });
@@ -68,7 +70,8 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     const arrive = (index: number, to: number) => {
       now.current.index = index;
       setAsked(index);
-      setAhead((it) => (it?.page === to ? null : it));
+      // One that has not left yet stays, even if it goes to the same page.
+      if (!waiting.current) setAhead((it) => (it?.page === to ? null : it));
     };
     return {
       start: (from, to) => now.current.props.onTurnStart?.({ from, to }),
@@ -97,22 +100,28 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     report();
   }, [actions, layout]);
   useLayoutEffect(() => {
-    if (ahead) scheduleOnUI(actions.goTo, ahead.page, ahead.animate);
+    if (!ahead) return;
+    scheduleOnUI(actions.goTo, ahead.page, ahead.animate);
+    const calls = waiting.current;
+    waiting.current = null;
+    calls?.forEach((call) => call());
   }, [actions, ahead]);
 
-  const advance = (step: 1 | -1, animate = true) => scheduleOnUI(actions.advance, step, animate);
+  const advance = (step: 1 | -1, animate = true) => {
+    const call = () => scheduleOnUI(actions.advance, step, animate);
+    if (waiting.current) waiting.current.push(call);
+    else call();
+  };
   const goTo = (target: number, animate = true) => {
-    const { layout, index } = now.current;
+    const { layout } = now.current;
     if (Number.isNaN(target)) return;
     if (!layout.count) {
       now.current.index = target;
       setAsked(target);
       return;
     }
-    const page = clampPage(target, layout.count);
-    const far = Math.abs(spreadOf(layout, page) - spreadOf(layout, index)) > 1;
-    if (far && layout.W) setAhead({ page, animate });
-    else scheduleOnUI(actions.goTo, page, animate);
+    waiting.current = [];
+    setAhead({ page: clampPage(target, layout.count), animate });
   };
   useImperativeHandle(ref, (): FlipBookController => ({
     get pageIndex() {
@@ -135,6 +144,11 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     if (jump !== null) goTo(book!.pages.findIndex((page) => page.id === jump));
   };
 
+  const measure = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
+    // Hidden or without room, it stays as it was: the pages would lose their state.
+    if (pageSize(width, height, ratio, spread).W) setBox({ width, height });
+  };
+
   const pos = spreadOf(layout, index);
   const visible = count ? pagesOf(layout, pos) : [];
   const tap = ({ nativeEvent: { pageX } }: GestureResponderEvent) => {
@@ -149,7 +163,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
   const text = { ...LABELS, ...(book && { book: book.title }), ...props.labels };
   return (
     <View style={[styles.root, props.style]}>
-      <View style={styles.stage} onLayout={({ nativeEvent: { layout: { width, height } } }) => setBox({ width, height })}>
+      <View style={styles.stage} onLayout={measure}>
         {layout.W > 0 && count > 0 && (
           <GestureDetector gesture={turn.gesture}>
             <View
