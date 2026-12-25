@@ -51,6 +51,30 @@ jobs:
       - run: pnpm size
       - run: pnpm check:packages
 
+  flutter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [3.38.0, 3.44.0] # the oldest one supported, and the one used every day
+    defaults:
+      run:
+        working-directory: packages/flutter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version: ${{ matrix.version }}
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
   browsers:
     runs-on: ubuntu-24.04 # Playwright 1.60 does not know 26.04
     timeout-minutes: 20
