@@ -72,9 +72,10 @@ export function resolveUrl(url: string, base = ''): string {
   if (scheme(url)) return url;
   const [, origin = '', folder = ''] = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)?([^?#]*)/i.exec(base)!;
   if (!url || url[0] === '#' || url[0] === '?') return origin + folder + url;
-  const [, path = '', rest = ''] = /^([^?#]*)(.*)$/.exec(url[0] === '/' ? url : folder.slice(0, folder.lastIndexOf('/') + 1) + url)!;
+  const whole = url[0] === '/' ? url : folder.slice(0, folder.lastIndexOf('/') + 1) + url;
+  const cut = whole.search(/[?#]|$/);
   const out: string[] = [];
-  const parts = path.split('/');
+  const parts = whole.slice(0, cut).split('/');
   // An absolute path keeps its first slash, however many ".." follow.
   const rooted = !!origin || parts[0] === '';
   if (parts[0] === '') parts.shift();
@@ -85,7 +86,7 @@ export function resolveUrl(url: string, base = ''): string {
     else if (!up && part !== '.') out.push(part);
     if (i === parts.length - 1 && (up || part === '.')) out.push('');
   });
-  return origin + (rooted ? '/' : '') + out.join('/') + rest;
+  return origin + (rooted ? '/' : '') + out.join('/') + whole.slice(cut);
 }
 
 /** Checks a parsed JSON and returns it typed. Throws a BookError with the place of the problem. */
