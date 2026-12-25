@@ -5,6 +5,9 @@ publish_to: none
 repository: https://github.com/grovertb/foliflip/tree/main/packages/flutter
 issue_tracker: https://github.com/grovertb/foliflip/issues
 topics: [flipbook, page-flip, catalogue, widget]
+screenshots:
+  - description: A sheet that turns in a catalogue of two pages.
+    path: screenshots/turn.webp
 environment:
   sdk: ^3.10.0
   flutter: ">=3.38.1"
