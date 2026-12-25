@@ -1,0 +1,18 @@
+# Maestro: turns a page with the button and another one with the finger, and reads the page number like a screen reader.
+appId: com.foliflip.example
+---
+- launchApp
+- extendedWaitUntil:
+    visible: '.*Page 1 of 7.*'
+    timeout: 60000
+- tapOn: 'Next page'
+- extendedWaitUntil:
+    visible: '.*Page 2 of 7.*'
+    timeout: 10000
+- swipe:
+    start: 80%, 50%
+    end: 20%, 50%
+- extendedWaitUntil:
+    visible: '.*Page 3 of 7.*'
+    timeout: 10000
+- takeScreenshot: page-3
