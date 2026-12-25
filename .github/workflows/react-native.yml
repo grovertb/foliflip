@@ -44,7 +44,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @foliflip/fold --filter @foliflip/react-native build
       - run: node scripts/try-react-native.mjs ${{ matrix.version }} "$RUNNER_TEMP/app"
-      - run: ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+      # First the code that the libraries generate: with React Native 0.80, CMake may look for it too soon.
+      - run: ./gradlew generateCodegenArtifactsFromSchema --no-daemon && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
         working-directory: ${{ runner.temp }}/app/android
       - name: Install Maestro
         run: |
