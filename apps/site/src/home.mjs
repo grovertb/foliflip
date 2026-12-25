@@ -1,7 +1,7 @@
 import { page } from './layout.mjs';
 import { REPO } from './text.mjs';
 
-const guide = (t, id) => (t.lang === 'es' ? { page: '/docs/es/migrar-desde-page-flip/', react: '/docs/es/migrar-desde-react-pageflip/' } : { page: '/docs/migrate/page-flip/', react: '/docs/migrate/react-pageflip/' })[id];
+const guide = (t, id) => (t.lang === 'es' ? { page: '/docs/es/migrar-desde-page-flip/', react: '/docs/es/migrar-desde-react-pageflip/', rn: '/docs/es/react-native/', flutter: '/docs/es/flutter/' } : { page: '/docs/migrate/page-flip/', react: '/docs/migrate/react-pageflip/', rn: '/docs/react-native/', flutter: '/docs/flutter/' })[id];
 
 export function home(t, highlight) {
   const papers = Object.entries(t.papers).map(([id, name], i) => `<label class="${id}"><input type="radio" name="paper" value="${id}"${i ? '' : ' checked'}><span>${name}</span></label>`).join('');
@@ -106,7 +106,7 @@ createFlipBook(element, pdf.source);`],
   <h2>${t.limits.h}</h2>
   <ul class="yes">${t.limits.yes.map((x) => `<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 5L20 6"/></svg>${x}</li>`).join('')}</ul>
   <dl class="no">${t.limits.no.map(([a, b, href]) => `<div><dt>${a}</dt><dd><a href="${href}">${b}</a></dd></div>`).join('')}</dl>
-  <div class="move"><p>${t.limits.move}</p><p class="actions"><a class="link" href="${guide(t, 'page')}">${t.limits.move1}</a><a class="link" href="${guide(t, 'react')}">${t.limits.move2}</a></p><p>${t.limits.native}</p></div>
+  <div class="move"><p>${t.limits.move}</p><p class="actions"><a class="link" href="${guide(t, 'page')}">${t.limits.move1}</a><a class="link" href="${guide(t, 'react')}">${t.limits.move2}</a></p><p>${t.limits.mobile}</p><p class="actions"><a class="link" href="${guide(t, 'rn')}">${t.limits.rn}</a><a class="link" href="${guide(t, 'flutter')}">${t.limits.flutter}</a></p><p>${t.limits.native}</p></div>
 </section>
 
 <section class="end tomato">

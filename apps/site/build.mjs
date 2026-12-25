@@ -14,7 +14,7 @@ const out = here('dist/');
 const pieces = [['web/dist/foliflip.min.js'], ['web/dist/hotspots.min.js'], ['web/dist/zoom.min.js'], ['web/dist/style.css'], ['pdf/dist-test/pdf.min.js']].map(([f]) => join(root, 'packages', f));
 for (const f of pieces) if (!existsSync(f)) throw new Error(`Missing ${f}: run pnpm build first`);
 
-const LANGS = ['ts', 'tsx', 'jsx', 'js', 'json', 'html', 'sh'];
+const LANGS = ['ts', 'tsx', 'jsx', 'js', 'json', 'html', 'sh', 'yaml', 'dart'];
 const shiki = await createHighlighter({ themes: [createCssVariablesTheme({ name: 'paper', variablePrefix: '--c-' })], langs: LANGS });
 const highlight = (lang, code) => shiki.codeToHtml(code, { lang: LANGS.includes(lang) ? lang : 'text', theme: 'paper' });
 

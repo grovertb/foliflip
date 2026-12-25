@@ -10,6 +10,8 @@ export const PAGES = [
   ['docs/books.md', '/docs/books/', 'Books of images', 'start'],
   ['docs/options.md', '/docs/options/', 'Options, methods and events', 'start'],
   ['docs/accessibility.md', '/docs/accessibility/', 'Accessibility', 'start'],
+  ['docs/react-native.md', '/docs/react-native/', 'React Native', 'mobile', 'docs/es/react-native.md'],
+  ['docs/flutter.md', '/docs/flutter/', 'Flutter', 'mobile', 'docs/es/flutter.md'],
   ['docs/migrate-from-page-flip.md', '/docs/migrate/page-flip/', 'page-flip', 'guides', 'docs/es/migrar-desde-page-flip.md'],
   ['docs/migrate-from-react-pageflip.md', '/docs/migrate/react-pageflip/', 'react-pageflip', 'guides', 'docs/es/migrar-desde-react-pageflip.md'],
   ['packages/web/README.md', '/docs/packages/web/', 'foliflip', 'packages'],
@@ -17,6 +19,8 @@ export const PAGES = [
   ['packages/pdf/README.md', '/docs/packages/pdf/', '@foliflip/pdf', 'packages'],
   ['packages/fold/README.md', '/docs/packages/fold/', '@foliflip/fold', 'packages'],
   ['docs/es/empezar.md', '/docs/es/empezar/', 'Empezar', 'start', 'docs/getting-started.md'],
+  ['docs/es/react-native.md', '/docs/es/react-native/', 'React Native', 'mobile', 'docs/react-native.md'],
+  ['docs/es/flutter.md', '/docs/es/flutter/', 'Flutter', 'mobile', 'docs/flutter.md'],
   ['docs/es/migrar-desde-page-flip.md', '/docs/es/migrar-desde-page-flip/', 'page-flip', 'guides', 'docs/migrate-from-page-flip.md'],
   ['docs/es/migrar-desde-react-pageflip.md', '/docs/es/migrar-desde-react-pageflip/', 'react-pageflip', 'guides', 'docs/migrate-from-react-pageflip.md'],
 ].map(([file, path, name, group, twin]) => ({ file, path, name, group, twin, lang: file.startsWith('docs/es/') ? 'es' : 'en' }));
@@ -59,12 +63,12 @@ export function docs(root, highlight) {
     });
     // The header already has the link to the other language.
     const html = marked.parse(source.replace(/^\[(In English|En español)\]\([^)]+\)\.?[ \n]?/m, ''));
-    // Until the first release, the commands of the page do not work yet.
-    const soon = /npm install/.test(source) ? `${t.code.soon} [${t.code.source}](${REPO}#development).` : '';
+    // Until the first release, the commands of the page do not work yet. Some pages already say it.
+    const soon = /npm install/.test(source) && !/not on npm yet|no está en npm/.test(source) ? `${t.code.soon} [${t.code.source}](${REPO}#development).` : '';
     const title = /^# (.+)$/m.exec(source)[1];
     const first = marked.lexer(source).find((k) => k.type === 'paragraph' && !/^\[(In English|En español)\]/.test(k.text));
     const description = (first ? words(first.tokens) : t.description).replace(/\s+/g, ' ').slice(0, 158);
-    const groups = ['start', 'guides', 'packages'].map((g) => {
+    const groups = ['start', 'mobile', 'guides', 'packages'].map((g) => {
       const own = PAGES.filter((p) => p.group === g && (g === 'packages' || p.lang === it.lang));
       return `<h2>${t.doc[g]}</h2><ul>${own.map((p) => `<li><a href="${p.path}"${p === it ? ' aria-current="page"' : ''}>${p.name}</a></li>`).join('')}</ul>`;
     }).join('');
@@ -82,9 +86,9 @@ export function docs(root, highlight) {
 
 export const llms = () => `# FoliFlip
 
-> Page-flip viewer for the web and React. Pages can be images or live HTML, with links and buttons that work, zoom, PDF files and screen readers. MIT.
+> Page-flip viewer for the web and React, with early versions for React Native and Flutter. Pages can be images or live HTML, with links and buttons that work, zoom, PDF files and screen readers. MIT.
 
-The container needs a height of its own, and \`foliflip/style.css\` must be imported once.
+On the web, the container needs a height of its own, and \`foliflip/style.css\` must be imported once.
 
-${['start', 'guides', 'packages'].map((g) => `## ${text.en.doc[g]}\n\n${PAGES.filter((p) => p.lang === 'en' && p.group === g).map((p) => `- [${p.name}](${SITE}${p.path.replace(/\/$/, '')}.md)`).join('\n')}`).join('\n\n')}
+${['start', 'mobile', 'guides', 'packages'].map((g) => `## ${text.en.doc[g]}\n\n${PAGES.filter((p) => p.lang === 'en' && p.group === g).map((p) => `- [${p.name}](${SITE}${p.path.replace(/\/$/, '')}.md)`).join('\n')}`).join('\n\n')}
 `;
