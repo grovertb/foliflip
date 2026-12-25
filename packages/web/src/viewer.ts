@@ -479,6 +479,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     if (signal.aborted || !opts.pageCount || Number.isNaN(target)) return;
     if (landing) return void (queued = () => goTo(target, { animate }));
     if (!land()) return;
+    queued = null; // this one is newer
     const page = clamp(target);
     const to = spreadOf(page);
     if (to === pos || !W || !animate) {
@@ -509,6 +510,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
   function advance(step: number, turnOptions?: TurnOptions) {
     if (landing) return void (queued = () => advance(step, turnOptions));
     if (land() && canGo(step)) goTo(pagesOf(pos + step)[0]!, turnOptions);
+    else resume();
   }
 
   // Gestures. Paper coordinates start at the top of the spine.

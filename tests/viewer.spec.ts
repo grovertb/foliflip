@@ -642,6 +642,16 @@ test.describe('awkward moments', () => {
     expect(log.filter((l) => l[0] === 'end').slice(0, 3).map((l) => l[1])).toEqual([5, 0, 1]);
   });
 
+  test('what a newer turn replaced does not come back on a resize', async ({ page }) => {
+    await open(page);
+    await book(page, '{ initialPageIndex: 3, onTurnEnd: () => { if (log.length < 3) v.goTo(11, { animate: false }); } }');
+    await page.evaluate(() => { const { v } = window as any; v.next(); v.goTo(7, { animate: false }); });
+    expect(await visible(page)).toEqual([7, 8]);
+    await page.setViewportSize({ width: 1000, height: 700 });
+    await quiet(page);
+    expect(await visible(page)).toEqual([7, 8]);
+  });
+
   test('the lifted corner comes down when the mouse is released outside', async ({ page }) => {
     await open(page, '?page=3');
     const b = await bookBox(page);
