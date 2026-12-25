@@ -1,6 +1,6 @@
 # @foliflip/pdf
 
-Opens a PDF in [FoliFlip](../web), in the browser. The file is not uploaded.
+Opens a PDF in [FoliFlip](https://github.com/grovertb/foliflip/blob/main/README.md), in the browser. The file is not uploaded.
 
 ```sh
 npm install foliflip @foliflip/pdf pdfjs-dist

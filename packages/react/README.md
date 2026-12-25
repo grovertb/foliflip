@@ -1,6 +1,6 @@
 # @foliflip/react
 
-React component for [FoliFlip](../web), a flipbook viewer with a realistic page fold. React 18 or later.
+React component for [FoliFlip](https://github.com/grovertb/foliflip/blob/main/README.md), a flipbook viewer with a realistic page fold. React 18 or later.
 
 ```sh
 npm install foliflip @foliflip/react
@@ -43,7 +43,7 @@ Keep the same `book` object between renders: a new one loads its images again an
 
 ## A PDF
 
-`openPdf`, from [`@foliflip/pdf`](../pdf), gives a `source`:
+`openPdf`, from [`@foliflip/pdf`](https://github.com/grovertb/foliflip/blob/main/packages/pdf/README.md), gives a `source`:
 
 ```tsx
 const [pdf, setPdf] = useState<PdfFile>();

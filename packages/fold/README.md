@@ -2,6 +2,10 @@
 
 Page fold geometry and a closed-form spring. Pure functions, no dependencies, under 1 kB. `fold` and `spring` carry their own `'worklet'` directive, so Reanimated can run them on the UI thread.
 
+```sh
+npm install @foliflip/fold
+```
+
 ```ts
 import { fold, spring } from '@foliflip/fold';
 

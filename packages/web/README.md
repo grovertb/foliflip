@@ -2,9 +2,42 @@
 
 Flipbook viewer with a realistic page fold and live HTML pages. No framework.
 
+```sh
+npm install foliflip
+```
+
 ```html
 <div id="viewer" style="height: 80vh"></div>
 ```
+
+```ts
+import { createFlipBook } from 'foliflip';
+import 'foliflip/style.css';
+
+const viewer = createFlipBook(document.querySelector<HTMLElement>('#viewer')!, {
+  pageCount: 12,
+  pageAspectRatio: 0.7071,
+  renderPage(pageIndex, element) {
+    element.innerHTML = `<h2>Page ${pageIndex + 1}</h2>`;
+  },
+  onPageChange: ({ pageIndex }) => console.log(pageIndex),
+});
+
+viewer.next();
+viewer.goTo(5, { animate: false });
+```
+
+Call `viewer.destroy()` when you remove the container.
+
+The container needs a height of its own. Only the current pages and their neighbours stay mounted: three in single page, six in pairs. `signal` is aborted when a page is unmounted.
+
+Add `data-no-turn` to an element that needs the drag for itself, such as a slider or a map.
+
+Colours: `--ff-paper` for the sheet, `--ff-ink` for its text and `--ff-focus` for the focus ring.
+
+Every option is documented in the types. Browsers: Chrome 102, Safari 15.5, Firefox 112 or later.
+
+**[Documentation](https://github.com/grovertb/foliflip/blob/main/docs/README.md)** · Coming from [page-flip](https://github.com/grovertb/foliflip/blob/main/docs/migrate-from-page-flip.md) or [react-pageflip](https://github.com/grovertb/foliflip/blob/main/docs/migrate-from-react-pageflip.md)?
 
 ## A book from a JSON file
 
@@ -59,33 +92,4 @@ Above 1.5 times it asks for the largest image of the page, only for that page. G
 
 With `tapToTurn`, a double tap does not zoom. The names of the buttons are `labels.zoomIn` and `labels.zoomOut`.
 
-PDF files open with [`@foliflip/pdf`](../pdf).
-
-## Live pages
-
-```ts
-import { createFlipBook } from 'foliflip';
-import 'foliflip/style.css';
-
-const viewer = createFlipBook(document.querySelector<HTMLElement>('#viewer')!, {
-  pageCount: 12,
-  pageAspectRatio: 0.7071,
-  renderPage(pageIndex, element) {
-    element.innerHTML = `<h2>Page ${pageIndex + 1}</h2>`;
-  },
-  onPageChange: ({ pageIndex }) => console.log(pageIndex),
-});
-
-viewer.next();
-viewer.goTo(5, { animate: false });
-```
-
-Call `viewer.destroy()` when you remove the container.
-
-The container needs a height of its own. Only the current pages and their neighbours stay mounted: three in single page, six in pairs. `signal` is aborted when a page is unmounted.
-
-Add `data-no-turn` to an element that needs the drag for itself, such as a slider or a map.
-
-Colours: `--ff-paper` for the sheet, `--ff-ink` for its text and `--ff-focus` for the focus ring.
-
-Every option is documented in the types. Browsers: Chrome 102, Safari 15.5, Firefox 112 or later.
+PDF files open with [`@foliflip/pdf`](https://github.com/grovertb/foliflip/blob/main/packages/pdf/README.md).
