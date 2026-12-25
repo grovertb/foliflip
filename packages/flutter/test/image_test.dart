@@ -1,0 +1,196 @@
+// isSemantics, which replaces containsSemantics, is not in Flutter 3.38.
+// ignore_for_file: deprecated_member_use
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:foliflip/foliflip.dart';
+
+import 'support.dart';
+
+/// Records what is asked for, and answers when the test says so.
+class Fake extends ImageProvider<Fake> {
+  const Fake(this.url, this.asked);
+  final String url;
+  final Map<String, Completer<ImageInfo>> asked;
+
+  @override
+  Future<Fake> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+  @override
+  ImageStreamCompleter loadImage(Fake key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter((asked[url] ??= Completer()).future);
+  @override
+  bool operator ==(Object other) => other is Fake && other.url == url;
+  @override
+  int get hashCode => url.hashCode;
+}
+
+void main() {
+  late Map<String, Completer<ImageInfo>> asked;
+  late List<HotspotTap> taps;
+  late List<FlipBookError> errors;
+  late ui.Image picture;
+  final example =
+      jsonDecode(File('../../schema/example.json').readAsStringSync())
+          as Map<String, dynamic>;
+
+  setUpAll(() async => picture = await createTestImage(width: 4, height: 4));
+  setUp(() {
+    asked = {};
+    taps = [];
+    errors = [];
+    imageCache.clear();
+    imageCache.clearLiveImages();
+  });
+
+  FlipBook viewer(
+    Map<String, dynamic> book, {
+    FlipBookController? controller,
+  }) => FlipBook(
+    book: book,
+    controller: controller,
+    baseUrl: 'https://example.com/catalogue/book.json',
+    imageProvider: (url) => Fake(url, asked),
+    onHotspotTap: taps.add,
+    onError: errors.add,
+  );
+
+  String at(String name) => 'https://example.com/catalogue/$name';
+
+  testWidgets('shows the small image first, and asks for the size it needs', (
+    t,
+  ) async {
+    t.view.devicePixelRatio = 1.5;
+    addTearDown(t.view.reset);
+    await open(t, viewer(example));
+    // 552 points at 1.5 are 828 pixels. The one for zoom is never used.
+    expect(asked.keys, containsAll([at('p1-320.webp'), at('p1-1080.webp')]));
+    expect(asked.keys.where((u) => u.contains('p1-')), hasLength(2));
+    int shown() => t
+        .widgetList<RawImage>(find.byType(RawImage))
+        .where((w) => w.image != null)
+        .length;
+    expect(shown(), 0);
+    asked[at('p1-320.webp')]!.complete(ImageInfo(image: picture.clone()));
+    await t.pump();
+    expect(shown(), 1);
+    asked[at('p1-1080.webp')]!.complete(ImageInfo(image: picture.clone()));
+    await t.pump();
+    expect(shown(), 1, reason: 'the large one replaces the small one');
+    // Larger, it asks for another.
+    await t.binding.setSurfaceSize(const Size(1000, 1700));
+    await t.pump();
+    expect(asked.keys, contains(at('p1-1600.webp')));
+  });
+
+  testWidgets('says which image failed, once', (t) async {
+    await open(t, viewer(example));
+    // The test screen has 3 pixels per point, and only 2.4 count.
+    asked[at('p1-1600.webp')]!.completeError(StateError('404'));
+    await t.pumpAndSettle();
+    await t.pumpAndSettle();
+    expect(errors, hasLength(1));
+    expect(errors.single.pageIndex, 0);
+    expect(errors.single.error, isStateError);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('hotspots answer at rest, and links go where they say', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    final controller = FlipBookController();
+    addTearDown(controller.dispose);
+    final r = await open(t, viewer(example, controller: controller));
+    final jump = find.bySemanticsLabel('Ir a Herramientas');
+    expect(find.semantics.byLabel('Catálogo de ejemplo'), findsOne);
+    expect(
+      find.semantics.byLabel('Ir a Herramientas'),
+      containsSemantics(isButton: true, hasTapAction: true),
+    );
+    // A drag that starts on it turns the page instead.
+    await drag(t, t.getCenter(jump), Offset(-r.width * 0.4, 0));
+    expect(controller.pageIndex, 1);
+    expect(taps, isEmpty);
+    controller.prev();
+    await t.pumpAndSettle();
+
+    await t.tap(jump);
+    expect(taps.single.href, isNull);
+    expect(taps.single.pageIndex, 0);
+    await t.pump(const Duration(milliseconds: 100));
+    final data = find.bySemanticsLabel('Taladro percutor 650 W, S/ 189');
+    final spot = r.topLeft + Offset(r.width * 0.25, r.height * 0.3);
+    await t.pumpAndSettle();
+    expect(controller.pageIndex, 2);
+
+    await t.tapAt(spot);
+    expect(t.getRect(data).contains(spot), isTrue);
+    expect(taps.last.hotspot.data, {'productId': '1016'});
+    expect(taps.last.href, isNull);
+    await t.tap(find.bySemanticsLabel('Llamar para hacer un pedido'));
+    expect(taps.last.href, 'tel:+5110000000');
+    expect(
+      find.semantics.byLabel('Taladro inalámbrico 12 V, S/ 249'),
+      containsSemantics(isLink: true),
+    );
+
+    // In the air they do not answer.
+    controller.goTo(0);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 50));
+    final before = taps.length;
+    await t.tapAt(spot);
+    await t.pumpAndSettle();
+    expect(taps, hasLength(before));
+    semantics.dispose();
+  });
+
+  testWidgets('a hotspot opens with the keyboard', (t) async {
+    final controller = FlipBookController();
+    addTearDown(controller.dispose);
+    await open(t, viewer(example, controller: controller));
+    // The book, and then its first hotspot.
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.sendKeyEvent(LogicalKeyboardKey.tab);
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(taps, hasLength(1));
+    expect(controller.pageIndex, 2);
+    // Its page is gone, and the arrows still work.
+    await t.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await t.pumpAndSettle();
+    expect(controller.pageIndex, 1);
+  });
+
+  testWidgets('a page with other proportions is centered', (t) async {
+    final book = jsonDecode(jsonEncode(example)) as Map<String, dynamic>;
+    final pages = (book['pages'] as List).cast<Map<String, dynamic>>();
+    pages[2]['width'] = 3200;
+    final controller = FlipBookController();
+    addTearDown(controller.dispose);
+    final r = await open(t, viewer(book, controller: controller));
+    controller.goTo(2, animate: false);
+    await t.pumpAndSettle();
+    final spot = t.getRect(
+      find.bySemanticsLabel('Taladro percutor 650 W, S/ 189'),
+    );
+    expect(spot.top, closeTo(r.top + r.height * (0.25 + 0.2 / 2), 1));
+    expect(spot.height, closeTo(r.height * 0.25 / 2, 1));
+  });
+
+  testWidgets('a bad book throws where it is built', (t) async {
+    await t.pumpWidget(viewer({...example, 'title': ''}));
+    expect(
+      t.takeException(),
+      isA<BookError>().having((e) => e.path, 'path', 'title'),
+    );
+  });
+}

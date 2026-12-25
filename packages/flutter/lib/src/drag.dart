@@ -1,0 +1,72 @@
+import 'package:flutter/gestures.dart';
+
+import 'viewer.dart';
+
+/// Gives the finger to the viewer. A second finger gives the sheet back.
+class PageDrag extends PanGestureRecognizer {
+  PageDrag(this.viewer)
+    // Not the trackpad: it scrolls what is around the book.
+    : super(
+        supportedDevices: const {
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.stylus,
+          PointerDeviceKind.invertedStylus,
+          PointerDeviceKind.unknown,
+        },
+      ) {
+    // Otherwise it starts on touch, before knowing which way the finger goes.
+    onlyAcceptDragOnThreshold = true;
+    onDown = (d) => viewer.down(d.localPosition);
+    onStart = (d) => viewer.move(d.localPosition);
+    onUpdate = (d) => viewer.move(d.localPosition);
+    onEnd = (d) => viewer.end(d.velocity.pixelsPerSecond);
+    onCancel = viewer.cancel;
+  }
+
+  final Viewer viewer;
+  int? _first;
+  Offset _at = Offset.zero;
+
+  /// A finger starts at 18 px, or 36 would pass before the sheet reacts. A
+  /// sheet caught in the air answers sooner.
+  @override
+  bool hasSufficientGlobalDistanceToAccept(
+    PointerDeviceKind pointerDeviceKind,
+    double? deviceTouchSlop,
+  ) {
+    final slop = pointerDeviceKind == PointerDeviceKind.mouse
+        ? 3
+        : viewer.held
+        ? 8
+        : kTouchSlop;
+    return globalDistanceMoved.abs() > slop && viewer.wants(_at);
+  }
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (_first case final first?) {
+      viewer.cancel();
+      return rejectGesture(first);
+    }
+    _first = event.pointer;
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {
+    _first = null;
+    super.didStopTrackingLastPointer(pointer);
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    // Once the drag has started, Flutter reports this as a normal end.
+    if (event is PointerCancelEvent) viewer.cancel();
+    if (event is PointerMoveEvent) {
+      _at = event.localPosition;
+      viewer.track(_at);
+    }
+    super.handleEvent(event);
+  }
+}

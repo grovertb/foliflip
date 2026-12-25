@@ -1,0 +1,19 @@
+name: foliflip_example
+description: A sample catalogue in one page, two pages and right to left.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.10.0
+  flutter: ">=3.38.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  foliflip:
+    path: ../
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
