@@ -56,6 +56,7 @@ export function BookPageView({ book, index, W, base, sharp, renderImage, onHotsp
           key={hotspot.id}
           accessibilityRole={hotspot.href ? 'link' : 'button'}
           accessibilityLabel={hotspot.label}
+          accessibilityLanguage={book.lang}
           onPress={() => onHotspot(hotspot, index)}
           style={({ pressed }) => [
             styles.hotspot,

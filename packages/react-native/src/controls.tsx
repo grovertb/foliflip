@@ -36,6 +36,7 @@ export function Controls({ name, previous, next, status, rtl, canPrev, canNext, 
       {turn(-1, previous, canPrev)}
       <View
         accessible
+        style={styles.middle}
         accessibilityRole="adjustable"
         accessibilityLabel={name}
         accessibilityValue={{ text: status }}
@@ -63,5 +64,7 @@ const styles = StyleSheet.create({
   arrow: { width: 11, height: 11, borderTopWidth: 2, borderRightWidth: 2, borderColor: INK },
   line: { width: 15, height: 2, backgroundColor: INK },
   upright: { position: 'absolute', transform: [{ rotate: '90deg' }] },
+  // With large text it takes more lines, and the buttons stay on the screen.
+  middle: { flexShrink: 1 },
   status: { minWidth: 130, textAlign: 'center', color: INK, fontSize: 15, fontVariant: ['tabular-nums'] },
 });

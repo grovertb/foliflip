@@ -11,7 +11,16 @@ export const I18nManager = { getConstants: () => ({ isRTL: false }) };
 export const PixelRatio = { get: () => 3 };
 export const Platform = { OS: 'android' };
 export const said: string[] = [];
-export const AccessibilityInfo = { announceForAccessibility: (text: string) => void said.push(text) };
+/** The setting of the phone, that can change while the app is open. */
+export const calm = { now: false, listeners: new Set<(on: boolean) => void>() };
+export const AccessibilityInfo = {
+  announceForAccessibility: (text: string) => void said.push(text),
+  isReduceMotionEnabled: () => Promise.resolve(calm.now),
+  addEventListener: (_name: string, run: (on: boolean) => void) => {
+    calm.listeners.add(run);
+    return { remove: () => calm.listeners.delete(run) };
+  },
+};
 
 export const ReduceMotion = { Never: 'never' };
 export const useSharedValue = <T,>(value: T) => useRef({ value }).current;

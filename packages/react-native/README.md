@@ -50,6 +50,8 @@ export const Story = () => (
 
 A page keeps its state while it is mounted: the open ones and their neighbours, 6 at most. Keep what must survive, such as an order, above `FlipBook`. A drag that starts on a `Pressable` turns the page and does not press it.
 
+[A whole app](../../examples/react-native/App.tsx), with buttons in its pages. `node scripts/try-react-native.mjs` creates it, after `pnpm build`.
+
 ## Zoom
 
 Pinch, double tap and two buttons, up to 4 times. While enlarged, one finger moves the book and never turns a page, and what the pages hold still answers. A double tap on a hotspot or a button of a page does not zoom, so they answer at once. Asking for another page goes back to the normal size. Turn it off with `zoom={false}`.
