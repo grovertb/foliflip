@@ -215,6 +215,28 @@ void main() {
       expect(log, isEmpty);
     });
 
+    testWidgets('lifting one past the limits does not jump either', (t) async {
+      await open(t, pages(8));
+      final one = await t.startGesture(const Offset(280, 120));
+      final two = await t.startGesture(const Offset(320, 120));
+      await moveAll(t, {
+        one: (const Offset(280, 120), const Offset(150, 700)),
+        two: (const Offset(320, 120), const Offset(450, 700)),
+      });
+      final a = bookRect(t);
+      expect(scaleOf(t), closeTo(4.8, 0.001));
+      expect(a.top, greaterThan(0));
+      await two.up();
+      await one.moveBy(const Offset(-20, -10));
+      await t.pump();
+      expect(bookRect(t).topLeft, near(a.topLeft + const Offset(-20, -10)));
+      await t.pump(const Duration(milliseconds: 200));
+      await one.up();
+      await t.pumpAndSettle();
+      expect(scaleOf(t), closeTo(4, 0.001));
+      expect(bookRect(t).top, lessThanOrEqualTo(0.01));
+    });
+
     testWidgets('a second one gives the sheet back and zooms', (t) async {
       await open(t, pages(8));
       final one = await t.startGesture(const Offset(550, 500));
@@ -522,6 +544,32 @@ void main() {
       expect(scaleOf(t), 1);
     });
 
+    testWidgets('nothing stops the way back to normal size', (t) async {
+      await open(t, pages(8));
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      Future<void> goBack(Future<void> Function() meanwhile) async {
+        await t.tap(button('Zoom in'));
+        await t.pumpAndSettle();
+        await t.sendKeyEvent(LogicalKeyboardKey.escape);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 50));
+        expect(scaleOf(t), greaterThan(1));
+        await meanwhile();
+        await t.pumpAndSettle();
+        expect(scaleOf(t), 1);
+      }
+
+      await goBack(() => t.sendKeyEvent(LogicalKeyboardKey.arrowRight));
+      expect(controller.pageIndex, 1);
+      await goBack(() async {
+        const at = Offset(300, 400);
+        final pad = await t.createGesture(kind: PointerDeviceKind.trackpad);
+        await pad.panZoomStart(at);
+        await pad.panZoomUpdate(at, pan: const Offset(0, -40));
+        await pad.panZoomEnd();
+      });
+    });
+
     testWidgets('a pinch on the trackpad zooms, and two fingers move', (
       t,
     ) async {
@@ -711,6 +759,65 @@ void main() {
     controller.goTo(0);
     await t.pumpAndSettle();
     expect(scaleOf(t), 1);
+  });
+
+  testWidgets('one page fits the size that comes with a jump', (t) async {
+    await open(t, pages(8, spread: FlipBookSpread.auto), size: wide);
+    await t.tap(button('Zoom in'));
+    await t.pumpAndSettle();
+    controller.goTo(5, animate: false);
+    await t.binding.setSurfaceSize(const Size(600, 1000));
+    await t.pumpAndSettle();
+    expect((controller.pageIndex, scaleOf(t)), (5, 1));
+  });
+
+  testWidgets('two pages from right to left stop at the edges of both', (
+    t,
+  ) async {
+    await open(
+      t,
+      pagesOf(
+        8,
+        controller: controller,
+        spread: FlipBookSpread.double,
+        direction: TextDirection.rtl,
+        onTurnStart: (e) => log.add('start ${e.to}'),
+      ),
+      size: wide,
+    );
+    await t.tap(button('Zoom in'));
+    await t.pumpAndSettle();
+    controller.next();
+    await t.pumpAndSettle();
+    expect((controller.pageIndex, scaleOf(t)), (1, 1));
+    log.clear();
+    await doubleTap(t, const Offset(600, 370));
+    for (var i = 0; i < 4; i++) {
+      await drag(t, const Offset(100, 400), const Offset(900, 0));
+    }
+    expect(bookRect(t).left, closeTo(0, 0.5));
+    for (var i = 0; i < 4; i++) {
+      await drag(t, const Offset(1100, 400), const Offset(-900, 0));
+    }
+    expect(bookRect(t).right, closeTo(1200, 0.5));
+    expect(log, isEmpty);
+  });
+
+  testWidgets('turned off while a finger moves it, goes back at once', (
+    t,
+  ) async {
+    await open(t, pages(8));
+    await t.tap(button('Zoom in'));
+    await t.pumpAndSettle();
+    final g = await t.startGesture(const Offset(300, 500));
+    await g.moveBy(const Offset(-40, 0));
+    await open(t, pages(8, zoom: false));
+    await t.pump();
+    expect(scaleOf(t), 1);
+    await g.moveBy(const Offset(-40, 0));
+    await g.up();
+    await drag(t, const Offset(560, 500), const Offset(-420, 0));
+    expect((controller.pageIndex, scaleOf(t)), (1, 1));
   });
 
   testWidgets('removed in the middle of everything, leaves nothing running', (
