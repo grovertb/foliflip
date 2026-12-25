@@ -139,7 +139,8 @@ void main() {
   testWidgets('a second finger gives the sheet back, and frees the book', (
     t,
   ) async {
-    final r = await open(t, pagesOf(8));
+    // With zoom, the third finger and the one that rests are a pinch.
+    final r = await open(t, pagesOf(8, zoom: false));
     Future<void> pull(TestGesture g) async {
       for (var i = 0; i < 5; i++) {
         await g.moveBy(Offset(-r.width * 0.09, 0));

@@ -13,6 +13,7 @@ import 'options.dart';
 import 'paint.dart';
 import 'tappable.dart';
 import 'viewer.dart';
+import 'zoom.dart';
 
 const _ink = Color(0xFF1D1D1B);
 const _paper = Color(0xFFFDFCF8);
@@ -74,6 +75,7 @@ class FlipBook extends StatefulWidget {
     this.cover,
     this.drag = true,
     this.tapToTurn = false,
+    this.zoom = true,
     this.motion = FlipBookMotion.auto,
     this.controls = true,
     this.labels = const FlipBookLabels(),
@@ -133,10 +135,14 @@ class FlipBook extends StatefulWidget {
   /// Turns the page with a tap on it. Off, because pages can have buttons.
   final bool tapToTurn;
 
+  /// Enlarges the book up to 4 times: pinch, double tap, two buttons, keyboard
+  /// and Ctrl with the wheel. With [tapToTurn] a double tap does not zoom.
+  final bool zoom;
+
   /// Folds the pages or fades them.
   final FlipBookMotion motion;
 
-  /// Shows the previous and next buttons and the page number.
+  /// Shows the page number and the buttons: previous, next and zoom.
   final bool controls;
 
   /// Texts of the viewer.
@@ -164,6 +170,7 @@ class FlipBook extends StatefulWidget {
 class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   final _focus = FocusNode(debugLabel: 'FlipBook');
   late final Viewer _viewer;
+  late final Zoom _zoom;
   late final _fade = AnimationController(
     vsync: this,
     value: 1,
@@ -178,6 +185,9 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
 
   /// The focus came from a finger or the mouse, so it needs no ring.
   bool _pointed = false;
+
+  /// The Tab key is moving the focus.
+  bool _tabbed = false;
 
   int get _count => _book?.pages.length ?? widget.pageCount ?? 0;
   bool get _rtl => (widget.direction ?? _book?.direction) == TextDirection.rtl;
@@ -227,8 +237,15 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
           _outsideBuild(() => widget.onTurnStart?.call(event)),
       onTurnEnd: (event) => _outsideBuild(() => widget.onTurnEnd?.call(event)),
     );
+    _zoom = Zoom(
+      this,
+      _viewer,
+      reduced: () => _reduced,
+      outsideBuild: _outsideBuild,
+    );
     widget.controller?._state = this;
     _focus.addListener(_focusChanged);
+    FocusManager.instance.addListener(_showFocused);
   }
 
   @override
@@ -251,11 +268,14 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       });
     }
     if (!widget.drag && old.drag) _viewer.cancel();
+    if (!widget.zoom && old.zoom) _zoom.reset();
   }
 
   @override
   void dispose() {
     if (widget.controller?._state == this) widget.controller?._state = null;
+    FocusManager.instance.removeListener(_showFocused);
+    _zoom.dispose();
     _viewer.dispose();
     _fade.dispose();
     _focus.dispose();
@@ -300,21 +320,73 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
     }
   }
 
+  RenderBox get _box => context.findRenderObject()! as RenderBox;
+
+  /// Middle of what has the focus inside a page, from the corner of the viewer.
+  Offset? get _focusedPoint {
+    final node = FocusManager.instance.primaryFocus;
+    if (!_focus.hasFocus ||
+        node?.context?.findAncestorWidgetOfExactType<_Page>() == null) {
+      return null;
+    }
+    return _box.globalToLocal(node!.rect.center);
+  }
+
+  /// With the keyboard, what has the focus must be in sight.
+  void _showFocused() {
+    if (!_tabbed) return;
+    _tabbed = false;
+    if (!_zoom.enlarged) return;
+    if (_focusedPoint case final point?) _zoom.center(point);
+  }
+
+  bool _zoomKey(LogicalKeyboardKey key) {
+    switch (key) {
+      // Around what has the focus, so that it stays in sight.
+      case LogicalKeyboardKey.add ||
+          LogicalKeyboardKey.equal ||
+          LogicalKeyboardKey.numpadAdd:
+        _zoom.by(1.5, _focusedPoint);
+      case LogicalKeyboardKey.minus || LogicalKeyboardKey.numpadSubtract:
+        _zoom.by(1 / 1.5, _focusedPoint);
+      case _ when !_zoom.enlarged || HardwareKeyboard.instance.isShiftPressed:
+        return false;
+      case LogicalKeyboardKey.escape:
+        _zoom.to(1);
+      case LogicalKeyboardKey.arrowLeft:
+        _zoom.move(0.3, 0);
+      case LogicalKeyboardKey.arrowRight:
+        _zoom.move(-0.3, 0);
+      case LogicalKeyboardKey.arrowUp:
+        _zoom.move(0, 0.3);
+      case LogicalKeyboardKey.arrowDown:
+        _zoom.move(0, -0.3);
+      default:
+        return false;
+    }
+    return true;
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     final keyboard = HardwareKeyboard.instance;
     if (event is KeyUpEvent ||
         keyboard.isAltPressed ||
         keyboard.isControlPressed ||
-        keyboard.isMetaPressed ||
-        keyboard.isShiftPressed) {
+        keyboard.isMetaPressed) {
       return KeyEventResult.ignored;
     }
+    _tabbed = event.logicalKey == LogicalKeyboardKey.tab;
     // A text field needs these keys for itself.
     final focused = FocusManager.instance.primaryFocus?.context;
     if (focused?.findAncestorWidgetOfExactType<EditableText>() != null) {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    if (widget.zoom && _zoomKey(key)) {
+      if (_pointed) setState(() => _pointed = false);
+      return KeyEventResult.handled;
+    }
+    if (keyboard.isShiftPressed) return KeyEventResult.ignored;
     final step = switch (key) {
       LogicalKeyboardKey.arrowRight => _viewer.side,
       LogicalKeyboardKey.arrowLeft => -_viewer.side,
@@ -380,6 +452,8 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       key: ValueKey((book.pages[i], widget.baseUrl)),
       page: book.pages[i],
       sheetRatio: _ratio,
+      index: i,
+      sharp: _zoom.sharp,
       image: (src) {
         final url = resolveUrl(src, widget.baseUrl);
         return widget.imageProvider?.call(url) ?? NetworkImage(url);
@@ -448,16 +522,24 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
         1.0,
         math.min(width / (pair ? 2 : 1), height * _ratio).floorToDouble(),
       );
+      if (_viewer.pair && !pair) _viewer.index = _zoom.keep ?? _viewer.index;
       _viewer.resize(w, math.max(1, (w / _ratio).roundToDouble()), pair: pair);
+      _zoom.layout(Size(box.maxWidth, box.maxHeight - bar));
     }
     return Column(
       children: [
         Expanded(
-          child: ClipRect(
-            child: Stack(
-              alignment: Alignment.center,
+          child: _stage(
+            Stack(
               children: [
-                _pages(),
+                Positioned.fill(
+                  child: AnimatedBuilder(
+                    animation: _zoom,
+                    builder: (_, child) =>
+                        Transform(transform: _zoom.matrix, child: child),
+                    child: Center(child: _pages()),
+                  ),
+                ),
                 if (!widget.controls)
                   Positioned(
                     left: 0,
@@ -474,6 +556,53 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
           SizedBox(height: bar, child: _bar(style.color ?? _ink)),
       ],
     );
+  }
+
+  /// What takes the gestures of the zoom, also beside the book.
+  Widget _stage(Widget child) => Listener(
+    onPointerSignal: widget.zoom ? _onSignal : null,
+    child: RawGestureDetector(
+      // What is behind the margins still gets its touches.
+      behavior: HitTestBehavior.translucent,
+      excludeFromSemantics: true,
+      gestures: {
+        if (widget.zoom)
+          ZoomGesture: GestureRecognizerFactoryWithHandlers<ZoomGesture>(
+            () => ZoomGesture(_zoom),
+            (zoom) => zoom
+              ..doubleTap = !widget.tapToTurn
+              ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context),
+          ),
+      },
+      child: ClipRect(
+        clipper: _StageClip(_viewer, _zoom),
+        // The Tab key goes by place, and an enlarged page reaches below the
+        // buttons.
+        child: FocusTraversalGroup(child: child),
+      ),
+    ),
+  );
+
+  void _onSignal(PointerSignalEvent event) {
+    if (_zoom.fingers.isNotEmpty) return;
+    final at = event.localPosition;
+    final VoidCallback act;
+    if (event is PointerScaleEvent) {
+      act = () => _zoom.scaleAt(at, event.scale);
+    } else if (event is PointerScrollEvent) {
+      if (HardwareKeyboard.instance.isControlPressed) {
+        final by = event.scrollDelta.dy.clamp(-25, 25);
+        act = () => _zoom.scaleAt(at, math.exp(-by * 0.01));
+      } else if (_zoom.enlarged) {
+        act = () => _zoom.scroll(event.scrollDelta);
+      } else {
+        return;
+      }
+    } else {
+      return;
+    }
+    // Otherwise a list around the book would scroll too.
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) => act());
   }
 
   Widget _pages() {
@@ -555,7 +684,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
           gestures: {
             if (widget.drag)
               PageDrag: GestureRecognizerFactoryWithHandlers<PageDrag>(
-                () => PageDrag(v),
+                () => PageDrag(v, _zoom),
                 (_) {},
               ),
             if (widget.tapToTurn)
@@ -563,8 +692,11 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
                   GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
                     TapGestureRecognizer.new,
                     (tap) => tap.onTapUp = (d) {
-                      final right =
-                          d.localPosition.dx > v.shift + v.bookWidth / 2;
+                      if (_zoom.enlarged) return;
+                      // Not the local position: the book may have been enlarged
+                      // when the finger came down.
+                      final x = _box.globalToLocal(d.globalPosition).dx;
+                      final right = x > v.shift + _box.size.width / 2;
                       v.advance(right ? v.side : -v.side);
                     },
                   ),
@@ -608,7 +740,8 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
     child: Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _button(widget.labels.previous, -1, color),
+        if (widget.zoom) _zoomButton(-1, color),
+        _turnButton(widget.labels.previous, -1, color),
         const SizedBox(width: 12),
         Flexible(
           child: ConstrainedBox(
@@ -628,27 +761,47 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
           ),
         ),
         const SizedBox(width: 12),
-        _button(widget.labels.next, 1, color),
+        _turnButton(widget.labels.next, 1, color),
+        if (widget.zoom) _zoomButton(1, color),
       ],
     ),
   );
 
-  Widget _button(String label, int step, Color color) {
-    final enabled = _viewer.canGo(step);
-    return SizedBox.square(
-      dimension: 44,
-      child: Tappable(
-        label: label,
-        enabled: enabled,
-        radius: 22,
-        onTap: () => _viewer.advance(step),
-        child: Opacity(
-          opacity: enabled ? 1 : 0.35,
-          child: CustomPaint(painter: _Arrow(step * _viewer.side, color)),
-        ),
+  Widget _turnButton(String label, int step, Color color) => _button(
+    label,
+    _Arrow(step * _viewer.side, color),
+    enabled: _viewer.canGo(step),
+    onTap: () => _viewer.advance(step),
+  );
+
+  Widget _zoomButton(int way, Color color) => ValueListenableBuilder(
+    valueListenable: _zoom.rested,
+    builder: (_, _, _) => _button(
+      way > 0 ? widget.labels.zoomIn : widget.labels.zoomOut,
+      _Sign(color, plus: way > 0),
+      enabled: way > 0 ? _zoom.canZoomIn : _zoom.canZoomOut,
+      onTap: way > 0 ? _zoom.zoomIn : _zoom.zoomOut,
+    ),
+  );
+
+  Widget _button(
+    String label,
+    CustomPainter icon, {
+    required bool enabled,
+    required VoidCallback onTap,
+  }) => SizedBox.square(
+    dimension: 44,
+    child: Tappable(
+      label: label,
+      enabled: enabled,
+      radius: 22,
+      onTap: onTap,
+      child: Opacity(
+        opacity: enabled ? 1 : 0.35,
+        child: CustomPaint(painter: icon),
       ),
-    );
-  }
+    ),
+  );
 
   /// The page number. It is what a screen reader adjusts to turn the page, and
   /// not the whole book, whose hotspots would be out of reach.
@@ -721,6 +874,51 @@ class _Page extends StatelessWidget {
   );
 }
 
+/// At normal size a sheet is cut at the sides of the book. Enlarged, the book
+/// fills the stage.
+class _StageClip extends CustomClipper<Rect> {
+  _StageClip(this.viewer, this.zoom) : super(reclip: zoom);
+
+  final Viewer viewer;
+  final Zoom zoom;
+
+  @override
+  Rect getClip(Size size) => Rect.fromCenter(
+    center: size.center(Offset.zero),
+    width: zoom.enlarged ? size.width : viewer.bookWidth,
+    height: size.height,
+  );
+
+  @override
+  bool shouldReclip(_StageClip oldClipper) => true;
+}
+
+Paint _line(Color color) => Paint()
+  ..style = PaintingStyle.stroke
+  ..strokeWidth = 2
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round
+  ..color = color;
+
+class _Sign extends CustomPainter {
+  const _Sign(this.color, {required this.plus});
+
+  final Color color;
+  final bool plus;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    const x = Offset(7, 0), y = Offset(0, 7);
+    canvas.drawLine(c - x, c + x, _line(color));
+    if (plus) canvas.drawLine(c - y, c + y, _line(color));
+  }
+
+  @override
+  bool shouldRepaint(_Sign oldDelegate) =>
+      plus != oldDelegate.plus || color != oldDelegate.color;
+}
+
 class _Arrow extends CustomPainter {
   const _Arrow(this.way, this.color);
 
@@ -736,12 +934,7 @@ class _Arrow extends CustomPainter {
         ..moveTo(c.dx - 3.5 * way, c.dy - 7)
         ..lineTo(c.dx + 3.5 * way, c.dy)
         ..lineTo(c.dx - 3.5 * way, c.dy + 7),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round
-        ..color = color,
+      _line(color),
     );
   }
 

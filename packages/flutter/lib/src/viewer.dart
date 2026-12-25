@@ -101,6 +101,9 @@ class Viewer extends ChangeNotifier {
   double shift = 0;
   double _restShift = 0;
 
+  /// The one of the open pages, also while a sheet moves.
+  double get restShift => _restShift;
+
   late final Ticker _ticker;
   bool Function(double seconds) _step = (_) => true;
   late String _reported;

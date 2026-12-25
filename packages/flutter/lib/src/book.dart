@@ -13,7 +13,7 @@ class BookImage {
   /// Relative to the JSON, or https.
   final String src;
 
-  /// Kept for zooming in: this version never downloads it.
+  /// Only downloaded for a page that is enlarged.
   final bool zoom;
 }
 

@@ -1,10 +1,11 @@
 import 'package:flutter/gestures.dart';
 
 import 'viewer.dart';
+import 'zoom.dart';
 
 /// Gives the finger to the viewer. A second finger gives the sheet back.
 class PageDrag extends PanGestureRecognizer {
-  PageDrag(this.viewer)
+  PageDrag(this.viewer, this.zoom)
     // Not the trackpad: it scrolls what is around the book.
     : super(
         supportedDevices: const {
@@ -25,6 +26,7 @@ class PageDrag extends PanGestureRecognizer {
   }
 
   final Viewer viewer;
+  final Zoom zoom;
   int? _first;
   Offset _at = Offset.zero;
 
@@ -44,6 +46,17 @@ class PageDrag extends PanGestureRecognizer {
     return globalDistanceMoved.abs() > slop && viewer.wants(_at);
   }
 
+  /// Enlarged, the finger moves the book.
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      (_first != null || zoom.canTurn) && super.isPointerAllowed(event);
+
+  @override
+  void acceptGesture(int pointer) {
+    zoom.turning = pointer;
+    super.acceptGesture(pointer);
+  }
+
   @override
   void addAllowedPointer(PointerDownEvent event) {
     if (_first case final first?) {
@@ -51,7 +64,7 @@ class PageDrag extends PanGestureRecognizer {
       return rejectGesture(first);
     }
     _first = event.pointer;
-    super.addAllowedPointer(event);
+    super.addAllowedPointer(zoom.arrive(event));
   }
 
   @override
