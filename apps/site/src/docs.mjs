@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { Marked } from 'marked';
+import { Marked, Parser, TextRenderer } from 'marked';
 import { esc, page, SITE } from './layout.mjs';
 import { REPO, text } from './text.mjs';
 
@@ -22,7 +22,9 @@ export const PAGES = [
 ].map(([file, path, name, group, twin]) => ({ file, path, name, group, twin, lang: file.startsWith('docs/es/') ? 'es' : 'en' }));
 
 const byFile = new Map(PAGES.map((p) => [p.file, p]));
-const slug = (s) => s.toLowerCase().replace(/<[^>]+>|&\w+;/g, '').replace(/[^\p{L}\p{N} _-]/gu, '').trim().replaceAll(' ', '-');
+/** Text of a heading or a paragraph, without its format. */
+const words = (tokens) => Parser.parseInline(tokens, { renderer: new TextRenderer() });
+const slug = (s) => s.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').trim().replaceAll(' ', '-');
 
 /** Points a link of the repository to the site, or to GitHub when the site does not have it. */
 function follow(href, from) {
@@ -43,7 +45,7 @@ export function docs(root, highlight) {
         code: ({ text: code, lang }) => highlight(lang || 'text', code),
         heading({ tokens, depth }) {
           const inside = this.parser.parseInline(tokens);
-          return depth === 1 ? `<h1>${inside}</h1>` : `<h${depth} id="${slug(inside)}">${inside}</h${depth}>`;
+          return depth === 1 ? `<h1>${inside}</h1>` : `<h${depth} id="${slug(words(tokens))}">${inside}</h${depth}>`;
         },
         link({ href, tokens }) {
           return `<a href="${esc(follow(href, it.file))}">${this.parser.parseInline(tokens)}</a>`;
@@ -60,8 +62,8 @@ export function docs(root, highlight) {
     // Until the first release, the commands of the page do not work yet.
     const soon = /npm install/.test(source) ? `${t.code.soon} [${t.code.source}](${REPO}#development).` : '';
     const title = /^# (.+)$/m.exec(source)[1];
-    const plain = marked.parse(source).replace(/<h1[\s\S]*?<\/h1>|<pre[\s\S]*?<\/pre>|<div class="table"[\s\S]*?<\/div>/g, '').match(/<p>(?!<a[^>]*>(In English|En español))([\s\S]*?)<\/p>/)?.[2] ?? t.description;
-    const description = plain.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').slice(0, 158);
+    const first = marked.lexer(source).find((k) => k.type === 'paragraph' && !/^\[(In English|En español)\]/.test(k.text));
+    const description = (first ? words(first.tokens) : t.description).replace(/\s+/g, ' ').slice(0, 158);
     const groups = ['start', 'guides', 'packages'].map((g) => {
       const own = PAGES.filter((p) => p.group === g && (g === 'packages' || p.lang === it.lang));
       return `<h2>${t.doc[g]}</h2><ul>${own.map((p) => `<li><a href="${p.path}"${p === it ? ' aria-current="page"' : ''}>${p.name}</a></li>`).join('')}</ul>`;
