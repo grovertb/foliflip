@@ -13,6 +13,8 @@ npm install foliflip
 ```
 
 - [Empezar](docs/es/empezar.md)
+- [React Native](docs/es/react-native.md)
+- [Flutter](docs/es/flutter.md)
 - [Migrar desde page-flip](docs/es/migrar-desde-page-flip.md)
 - [Migrar desde react-pageflip](docs/es/migrar-desde-react-pageflip.md)
 - [Documentación completa, en inglés](docs/README.md)

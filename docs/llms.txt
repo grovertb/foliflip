@@ -1,8 +1,8 @@
 # FoliFlip
 
-> Page-flip viewer for the web and React. Pages can be images or live HTML, with links and buttons that work, zoom, PDF files and screen readers. MIT.
+> Page-flip viewer for the web and React, with early versions for React Native and Flutter. Pages can be images or live HTML, with links and buttons that work, zoom, PDF files and screen readers. MIT.
 
-The container needs a height of its own, and `foliflip/style.css` must be imported once.
+On the web, the container needs a height of its own, and `foliflip/style.css` must be imported once.
 
 ## Documentation
 
@@ -10,6 +10,8 @@ The container needs a height of its own, and `foliflip/style.css` must be import
 - [Books](books.md): the JSON file with pages, images and places to tap
 - [Options, methods and events](options.md): everything it accepts
 - [Accessibility](accessibility.md): what it does and what is up to you
+- [React Native](react-native.md): the component for phone apps, not published yet
+- [Flutter](flutter.md): the widget, not published yet
 - [Coming from page-flip](migrate-from-page-flip.md): equivalent options, methods and events
 - [Coming from react-pageflip](migrate-from-react-pageflip.md): the same, in React
 
@@ -18,3 +20,5 @@ The container needs a height of its own, and `foliflip/style.css` must be import
 - [foliflip](../packages/web/README.md): the viewer, zoom and hotspots
 - [@foliflip/react](../packages/react/README.md): React component and Next.js
 - [@foliflip/pdf](../packages/pdf/README.md): opens a PDF, and the files to copy
+- [@foliflip/react-native](../packages/react-native/README.md): React Native component, without PDF
+- [foliflip for Flutter](../packages/flutter/README.md): Flutter widget, without PDF

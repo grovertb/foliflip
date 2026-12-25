@@ -1,11 +1,11 @@
 ---
 name: foliflip
-description: Adds a page-flip viewer (flipbook, digital catalogue, magazine, PDF that turns pages) to a web or React app with FoliFlip. Use it to create one, to move from page-flip or react-pageflip, or when a FoliFlip viewer does not show or does not turn.
+description: Adds a page-flip viewer (flipbook, digital catalogue, magazine, PDF that turns pages) to a web, React, React Native or Flutter app with FoliFlip. Use it to create one, to move from page-flip or react-pageflip, or when a FoliFlip viewer does not show or does not turn.
 ---
 
 # FoliFlip
 
-Install `foliflip`. Add `@foliflip/react` for React, or `@foliflip/pdf` and `pdfjs-dist` for PDF files. Always import `foliflip/style.css` once.
+Install `foliflip`. Add `@foliflip/react` for React, or `@foliflip/pdf` and `pdfjs-dist` for PDF files. On the web, always import `foliflip/style.css` once.
 
 ## Images with products to tap
 
@@ -62,6 +62,38 @@ export const Pages = ({ pages }: { pages: string[] }) => (
   <FlipBook style={{ height: '80vh' }} pageCount={pages.length} renderPage={(i) => <p>{pages[i]}</p>} />
 );
 ```
+
+## React Native
+
+Install `@foliflip/react-native`, `react-native-reanimated`, `react-native-worklets` and `react-native-gesture-handler`. There is no CSS and there are no plugins: zoom and hotspots are included. PDF files do not work. [Guide](../../docs/react-native.md).
+
+```tsx
+import { FlipBook } from '@foliflip/react-native';
+import { Text } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+export const Pages = ({ pages }: { pages: string[] }) => (
+  <GestureHandlerRootView style={{ flex: 1 }}>
+    <FlipBook style={{ flex: 1 }} pageCount={pages.length} renderPage={(i) => <Text>{pages[i]}</Text>} />
+  </GestureHandlerRootView>
+);
+```
+
+## Flutter
+
+Add `foliflip` to `pubspec.yaml`. Put `FlipBook` where it has a limit in both directions, such as an `Expanded`. PDF files do not work. [Guide](../../docs/flutter.md).
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:foliflip/foliflip.dart';
+
+Widget pages(List<String> pages) => FlipBook(
+  pageCount: pages.length,
+  renderPage: (context, i) => Center(child: Text(pages[i])),
+);
+```
+
+Neither is published yet: the guides say how to use them from a copy of the repository.
 
 ## Frequent mistakes
 
