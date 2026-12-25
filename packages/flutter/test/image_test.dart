@@ -52,10 +52,11 @@ void main() {
   FlipBook viewer(
     Map<String, dynamic> book, {
     FlipBookController? controller,
+    String baseUrl = 'https://example.com/catalogue/book.json',
   }) => FlipBook(
     book: book,
     controller: controller,
-    baseUrl: 'https://example.com/catalogue/book.json',
+    baseUrl: baseUrl,
     imageProvider: (url) => Fake(url, asked),
     onHotspotTap: taps.add,
     onError: errors.add,
@@ -99,6 +100,21 @@ void main() {
     expect(errors.single.pageIndex, 0);
     expect(errors.single.error, isStateError);
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('another address starts the images again', (t) async {
+    await open(t, viewer(example));
+    asked[at('p1-1600.webp')]!.completeError(StateError('404'));
+    await t.pumpAndSettle();
+    await open(t, viewer(example, baseUrl: 'https://example.org/book.json'));
+    asked['https://example.org/p1-1600.webp']!.completeError(StateError('404'));
+    await t.pumpAndSettle();
+    expect(errors, hasLength(2));
+  });
+
+  testWidgets('any language that the book accepts can be shown', (t) async {
+    await open(t, viewer({...example, 'lang': '-'}));
+    expect(find.text('Page 1 of 3'), findsOneWidget);
   });
 
   testWidgets('hotspots answer at rest, and links go where they say', (

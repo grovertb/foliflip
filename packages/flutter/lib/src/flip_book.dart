@@ -376,7 +376,8 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       return Builder(builder: (context) => widget.renderPage!(context, i));
     }
     return ImagePage(
-      key: ObjectKey(book.pages[i]),
+      // From another address the images start again, also after an error.
+      key: ValueKey((book.pages[i], widget.baseUrl)),
       page: book.pages[i],
       sheetRatio: _ratio,
       image: (src) {
@@ -393,7 +394,8 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
 
   Locale? get _locale {
     final parts = _book?.lang?.split('-');
-    return parts == null
+    // Locale fails without a language, and the book accepts any text.
+    return parts == null || parts.first.isEmpty
         ? null
         : Locale(parts.first, parts.length == 2 ? parts[1] : null);
   }

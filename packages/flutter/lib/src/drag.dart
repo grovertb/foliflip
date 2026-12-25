@@ -29,14 +29,15 @@ class PageDrag extends PanGestureRecognizer {
   Offset _at = Offset.zero;
 
   /// A finger starts at 18 px, or 36 would pass before the sheet reacts. A
-  /// sheet caught in the air answers sooner.
+  /// sheet caught in the air answers sooner. With the mouse, up or down takes
+  /// more, to keep the click of a button in the corner.
   @override
   bool hasSufficientGlobalDistanceToAccept(
     PointerDeviceKind pointerDeviceKind,
     double? deviceTouchSlop,
   ) {
     final slop = pointerDeviceKind == PointerDeviceKind.mouse
-        ? 3
+        ? (viewer.lifts(_at) ? 10 : 3)
         : viewer.held
         ? 8
         : kTouchSlop;

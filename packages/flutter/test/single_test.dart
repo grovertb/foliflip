@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:foliflip/foliflip.dart';
@@ -317,7 +318,7 @@ void main() {
           controller: scroll,
           child: Column(
             children: [
-              SizedBox(height: 900, child: pagesOf(8)),
+              SizedBox(height: 900, child: pagesOf(3)),
               const SizedBox(height: 900),
             ],
           ),
@@ -332,7 +333,44 @@ void main() {
     await t.pump();
     await drag(t, r.centerRight - const Offset(60, 0), const Offset(-300, 10));
     expect(scroll.offset, 0);
-    onPage(2);
+    expect(find.text('Page 2 of 3'), findsOneWidget);
+    // From a corner it lifts the sheet, but the last page has none to lift.
+    final corner = r.bottomRight - const Offset(20, 20);
+    await t.dragFrom(corner, const Offset(0, -200));
+    await t.pumpAndSettle();
+    expect(scroll.offset, 0);
+    await drag(t, r.centerRight - const Offset(60, 0), const Offset(-300, 10));
+    expect(find.text('Page 3 of 3'), findsOneWidget);
+    await t.dragFrom(corner, const Offset(0, -200));
+    await t.pumpAndSettle();
+    expect(scroll.offset, greaterThan(100));
+  });
+
+  testWidgets('a shaky click of the mouse on a corner is still a click', (
+    t,
+  ) async {
+    await open(
+      t,
+      pagesOf(
+        8,
+        renderPage: (_, i) =>
+            Align(alignment: Alignment.bottomRight, child: LivePage(i)),
+      ),
+    );
+    final v = viewerOf(t);
+    final mouse = await t.startGesture(
+      bookRect(t).bottomRight - const Offset(30, 10),
+      kind: PointerDeviceKind.mouse,
+    );
+    await mouse.moveBy(const Offset(0, -5));
+    await t.pump();
+    expect(v.turn, isNull);
+    await mouse.moveBy(const Offset(0, -6));
+    await t.pump();
+    expect(v.turn, isNotNull);
+    await mouse.up();
+    await t.pumpAndSettle();
+    onPage(1);
   });
 
   testWidgets('a tap turns the page only with tapToTurn', (t) async {
