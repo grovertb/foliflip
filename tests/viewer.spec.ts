@@ -613,7 +613,12 @@ test.describe('awkward moments', () => {
     await page.evaluate(() => (window as any).v.goTo(0));
     await page.waitForTimeout(200);
     await page.setViewportSize({ width: 1000, height: 700 });
-    await page.waitForFunction(() => (window as any).log.length >= 12);
+    // The last turn starts at the twelfth event, and a slow machine takes its time to end it.
+    await page.waitForFunction(() => {
+      const { log } = window as any;
+      const count = (type: string) => log.filter((l: any[]) => l[0] === type).length;
+      return log.length >= 12 && count('start') === count('end');
+    });
     await quiet(page);
     const log = await logged(page);
     expect(log.filter((l) => l[0] === 'start').length).toBe(log.filter((l) => l[0] === 'end').length);
