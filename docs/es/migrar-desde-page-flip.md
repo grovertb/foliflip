@@ -1,6 +1,6 @@
 # Migrar desde page-flip
 
-[In English](../migrate-from-page-flip.md), con las tablas de métodos y eventos.
+La [guía en inglés](../migrate-from-page-flip.md) tiene además las tablas de métodos y eventos.
 
 La última versión de [page-flip](https://github.com/Nodlik/StPageFlip) (StPageFlip) es de abril de 2021.
 

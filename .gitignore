@@ -4,4 +4,3 @@ dist-test/
 test-results/
 playwright-report/
 *.tgz
-.impeccable/
