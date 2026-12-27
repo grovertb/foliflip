@@ -432,7 +432,7 @@ test.describe('hard files', () => {
   const log = (page: Page) => page.evaluate(() => (window as any).log);
 
   test('with a password: asks for it, says when it is wrong, and opens', async ({ page }) => {
-    await open(page, { files: { 'locked.pdf': lockedPdf('rice') } });
+    await open(page, { files: { 'locked.pdf': lockedPdf() } });
     expect((await show(page, 'locked.pdf')).slice(0, 2)).toEqual(['PasswordException', 1]);
     expect((await show(page, 'locked.pdf', { password: 'beans' })).slice(0, 2)).toEqual(['PasswordException', 2]);
     expect(await show(page, 'locked.pdf', { password: 'rice' })).toBe(1);
