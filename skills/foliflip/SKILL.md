@@ -1,6 +1,6 @@
 ---
 name: foliflip
-description: Adds a page-flip viewer (flipbook, digital catalogue, magazine, PDF that turns pages) to a web, React, React Native or Flutter app with FoliFlip. Use it to create one, to move from page-flip or react-pageflip, or when a FoliFlip viewer does not show or does not turn.
+description: Adds a page-flip viewer (flipbook, digital catalogue, magazine, PDF that turns pages) to a web, React, Vue, Svelte, Angular, WordPress, React Native or Flutter project with FoliFlip. Use it to create one, to move from page-flip or react-pageflip, or when a FoliFlip viewer does not show or does not turn.
 ---
 
 # FoliFlip
@@ -62,6 +62,10 @@ export const Pages = ({ pages }: { pages: string[] }) => (
   <FlipBook style={{ height: '80vh' }} pageCount={pages.length} renderPage={(i) => <p>{pages[i]}</p>} />
 );
 ```
+
+## Vue, Svelte, Angular, WordPress or no bundler
+
+There is no package: copy the component of the [recipes](../../docs/recipes.md), that removes what it creates. They also have a WebView for React Native apps that cannot use Reanimated 4.
 
 ## React Native
 

@@ -13,6 +13,7 @@ npm install foliflip
 ```
 
 - [Empezar](docs/es/empezar.md)
+- [Recetas: Vue, Svelte, Angular, sin compilador, WordPress y WebView](docs/es/recetas.md)
 - [React Native](docs/es/react-native.md)
 - [Flutter](docs/es/flutter.md)
 - [Migrar desde page-flip](docs/es/migrar-desde-page-flip.md)

@@ -2,7 +2,7 @@
 
 [En español](es/react-native.md)
 
-A native component, not a web view. The turn runs on the UI thread with Reanimated.
+A native component, not a web view. The turn runs on the UI thread with Reanimated 4. If your app cannot use it, there is [a recipe with a WebView](recipes.md#a-webview-in-react-native).
 
 > Early version, not on npm yet. Tried on a 120 Hz Android phone, but not yet on an iPhone or with a screen reader.
 

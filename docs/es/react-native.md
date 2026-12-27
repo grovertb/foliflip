@@ -2,7 +2,7 @@
 
 [In English](../react-native.md)
 
-Un componente nativo, no una página web dentro de la app. El giro corre en el hilo de la interfaz, con Reanimated.
+Un componente nativo, no una página web dentro de la app. El giro corre en el hilo de la interfaz, con Reanimated 4. Si tu app no puede usarlo, hay [una receta con un WebView](recetas.md#un-webview-en-react-native).
 
 > Versión inicial, todavía no está en npm. Probada en un teléfono Android de 120 Hz, pero todavía no en un iPhone ni con un lector de pantalla.
 

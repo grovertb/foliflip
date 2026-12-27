@@ -32,6 +32,7 @@ Drag a corner, or use the buttons or the arrow keys. From about 725 px wide it s
 | Images with products to tap | A [book](books.md) with `foliflip/hotspots` |
 | HTML | `pageCount` and `renderPage`, as above |
 | React components | [`@foliflip/react`](../packages/react/README.md) |
+| Vue, Svelte, Angular or WordPress | A [recipe](recipes.md) |
 | A PDF | [`@foliflip/pdf`](../packages/pdf/README.md) |
 | A phone app | [React Native](react-native.md) or [Flutter](flutter.md) |
 
@@ -55,6 +56,8 @@ Copy `foliflip.min.js` and `style.css` from `node_modules/foliflip/dist` to your
   });
 </script>
 ```
+
+[A whole page](recipes.md#a-page-without-a-bundler), that also changes the book and closes it.
 
 ## Good to know
 

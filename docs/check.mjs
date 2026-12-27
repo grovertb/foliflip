@@ -11,6 +11,8 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out);
 let bad = 0;
 let examples = 0;
+// Not installed here: those recipes are tried in a project of their own.
+const apart = /from '(@angular\/|react-native-webview')/;
 const anchor = (title) => title.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-');
 for (const file of files) {
   const text = readFileSync(join(root, file), 'utf8');
@@ -26,7 +28,7 @@ for (const file of files) {
     }
     // Without an import it is a fragment, that cannot be compiled alone.
     const code = lines.slice(i + 1, end).join('\n');
-    if (/^import /m.test(code)) {
+    if (/^import /m.test(code) && !apart.test(code)) {
       examples++;
       writeFileSync(join(out, `${file.replace(/\W+/g, '_')}_${i + 2}.${kind}`), `${code}\nexport {};\n`);
     }
