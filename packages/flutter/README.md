@@ -52,7 +52,7 @@ Only the open pages and their neighbours stay mounted: three in single page, six
 
 ```dart
 FlipBook(
-  book: book, // what jsonDecode returns
+  book: book, // what jsonDecode or parseBook returns
   baseUrl: 'https://example.com/catalogue/book.json', // images and links are relative to it
   onHotspotTap: (tap) {
     if (tap.hotspot.data case final data?) debugPrint('Add ${data['sku']}');
@@ -63,9 +63,9 @@ FlipBook(
 It is [the same file](https://github.com/grovertb/foliflip/blob/main/docs/books.md) of the web viewer. The smallest image shows while the right one arrives.
 
 - A hotspot with `"href": "#p5"` goes to that page, and `tap.href` is null. Any other link arrives complete in `tap.href`, and your app opens it.
-- A book with a mistake throws a `BookError` whose `path` says where, such as `pages[3].height`. To handle it, call `parseBook` before.
+- A book with a mistake throws a `BookError` whose `path` says where, such as `pages[3].height`. To handle it, call `parseBook` before and give its result in `book`.
 - Flutter does not keep network images on disk. Use a package that does in `imageProvider: (url) => ...`. For a book inside the app, `baseUrl: 'assets/book.json'` and `imageProvider: AssetImage.new`.
-- `onError` tells which image failed.
+- A page shows its number until an image arrives. If the good one fails, it has a button to try again, and `onError` tells which one it was.
 
 ## Options
 

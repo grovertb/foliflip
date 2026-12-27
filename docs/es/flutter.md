@@ -4,7 +4,7 @@
 
 Un widget escrito en Dart, no una página web dentro de la app. No tiene dependencias, y no necesita Material ni Cupertino.
 
-> Versión inicial, todavía no está en pub.dev. Probada en un teléfono Android de 120 Hz, pero todavía no en un iPhone ni con un lector de pantalla.
+> Versión inicial, todavía no está en pub.dev. Probada en dos teléfonos Android, a 60 y 120 Hz, pero todavía no en un iPhone ni con un lector de pantalla.
 
 ## Instalar
 
@@ -135,22 +135,25 @@ Conserva el mismo `book` entre construcciones: uno nuevo se vuelve a leer.
 
 ### Errores en el archivo
 
-Un libro con un error lanza un `BookError` al construir el visor. Para atenderlo, llama antes a `parseBook`:
+Un libro con un error lanza un `BookError` al construir el visor. Para atenderlo, llama antes a `parseBook`. `book` también acepta su resultado, y no lo vuelve a revisar:
 
 ```dart
+import 'package:flutter/foundation.dart';
 import 'package:foliflip/foliflip.dart';
 
-String? errorDe(Object? json) {
+Book? leerLibro(Object? json) {
   try {
-    parseBook(json);
-    return null;
+    return parseBook(json);
   } on BookError catch (error) {
-    return '${error.path} ${error.problem}'; // pages[3].height …
+    debugPrint('${error.path} ${error.problem}'); // pages[3].height …
+    return null;
   }
 }
 ```
 
 `onError` dice qué imagen falló. Sin él, Flutter informa el error.
+
+Hasta que llega una imagen, la página muestra su número. Si falla la buena, la página tiene un botón para reintentar, y también lo hace sola cuando el lector llega a ella.
 
 ## Páginas vivas
 
@@ -203,7 +206,7 @@ Pellizco, doble toque, dos botones, el panel táctil, las teclas `+`, `-` y `Esc
 
 ## Accesibilidad
 
-- Un lector de pantalla encuentra las páginas abiertas, con su `alt`, su `text` y sus zonas. Las demás están ocultas.
+- Un lector de pantalla encuentra las páginas abiertas, una después de la otra, cada una con su nombre, "Page 3 of 40", su `alt`, su `text` y sus zonas. Las demás están ocultas.
 - El número de página se ajusta para pasar la hoja, y el nuevo se anuncia.
 - Con teclado, las flechas, Re Pág, Av Pág, Inicio y Fin pasan las páginas cuando el libro tiene el foco.
 - Con movimiento reducido, las páginas se funden en vez de doblarse. La hoja sigue al dedo igual.
@@ -220,6 +223,7 @@ final textos = FlipBookLabels(
   next: 'Página siguiente',
   zoomIn: 'Acercar',
   zoomOut: 'Alejar',
+  retry: 'Reintentar',
   pages: (n, total) => n.length > 1
       ? 'Páginas ${n[0]} y ${n[1]} de $total'
       : 'Página ${n[0]} de $total',
@@ -250,7 +254,7 @@ Da un `book`, o `pageCount` con `renderPage`.
 | `tapToTurn` | `false` | Un toque pasa la página |
 | `motion` | `FlipBookMotion.auto` | `auto` sigue al dispositivo; `full` o `reduced` |
 | `controls` | `true` | Botones y número de página |
-| `labels` | En inglés | `book`, `previous`, `next`, `zoomIn`, `zoomOut` y `pages` |
+| `labels` | En inglés | `book`, `previous`, `next`, `zoomIn`, `zoomOut`, `retry` y `pages` |
 
 | Evento | Recibe |
 |---|---|
@@ -266,6 +270,8 @@ Da un `book`, o `pageCount` con `renderPage`.
 
 - Archivos PDF.
 - La esquina que se levanta cuando el mouse está cerca.
+- `preventDefault()` en `onHotspotTap`: ningún enlace se abre solo, y uno a `#pagina` siempre pasa la hoja.
+- `goTo` en `renderPage`: usa el del controlador.
 - `renderZoom`, `plugins` y `update()`. Aquí vuelves a construir el widget con otras opciones.
 
 El [ejemplo](../../packages/flutter/example/README.md) es un catálogo con una página, con dos y de derecha a izquierda.

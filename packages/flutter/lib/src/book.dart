@@ -79,7 +79,8 @@ class BookPage {
   final List<Hotspot> hotspots;
 }
 
-/// A book that has been checked. See [parseBook].
+/// A book that has been checked. See [parseBook], which is the way to get one:
+/// one made by hand is not checked.
 class Book {
   /// Creates a book.
   const Book({

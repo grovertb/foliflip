@@ -570,6 +570,84 @@ void main() {
       });
     });
 
+    testWidgets('quick presses count one by one, also before a frame', (
+      t,
+    ) async {
+      await open(t, pages(8));
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      for (final wait in [0, 50]) {
+        Future<void> twice(Future<void> Function() press) async {
+          await press();
+          if (wait > 0) await t.pump();
+          if (wait > 0) await t.pump(Duration(milliseconds: wait));
+          await press();
+          await t.pumpAndSettle();
+        }
+
+        await twice(() => t.sendKeyEvent(LogicalKeyboardKey.numpadAdd));
+        expect(scaleOf(t), closeTo(2.25, 0.001));
+        final a = bookRect(t);
+        await twice(() => t.sendKeyEvent(LogicalKeyboardKey.arrowRight));
+        // Twice 180 px, up to the edge of the page.
+        expect(bookRect(t).left, lessThan(a.left - 181));
+        await twice(() => t.sendKeyEvent(LogicalKeyboardKey.minus));
+        expect(scaleOf(t), closeTo(1, 0.001));
+        await twice(() => t.tap(button('Zoom in')));
+        expect(scaleOf(t), closeTo(4, 0.001));
+        await twice(() => t.tap(button('Zoom out')));
+        expect(scaleOf(t), 1);
+      }
+      expect(controller.pageIndex, 0);
+    });
+
+    testWidgets('the wheel or an arrow does not stop it on its way', (t) async {
+      await open(t, pages(8));
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      for (final wait in [0, 50]) {
+        for (final move in [
+          () => wheel(t, const Offset(300, 400), const Offset(0, 9)),
+          () => t.sendKeyEvent(LogicalKeyboardKey.arrowDown),
+        ]) {
+          await t.tap(button('Zoom in'));
+          if (wait > 0) await t.pump();
+          if (wait > 0) await t.pump(Duration(milliseconds: wait));
+          await move();
+          await t.pumpAndSettle();
+          expect(scaleOf(t), closeTo(2.5, 0.001));
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+        }
+      }
+      expect(controller.pageIndex, 0);
+    });
+
+    testWidgets('Escape cancels it before the first frame', (t) async {
+      await open(t, pages(8));
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.sendKeyEvent(LogicalKeyboardKey.numpadAdd);
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(scaleOf(t), 1);
+    });
+
+    testWidgets('a finger that comes on its way does not cancel it', (t) async {
+      await open(t, pages(8));
+      Future<void> halfway() async {
+        await t.tap(button('Zoom in'));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 50));
+      }
+
+      await halfway();
+      await t.tapAt(const Offset(300, 400));
+      await t.pumpAndSettle();
+      expect(scaleOf(t), closeTo(2.5, 0.001));
+      await halfway();
+      await drag(t, const Offset(300, 400), const Offset(-60, 0));
+      expect(scaleOf(t), closeTo(4, 0.001));
+      expect(log, isEmpty);
+    });
+
     testWidgets('a pinch on the trackpad zooms, and two fingers move', (
       t,
     ) async {

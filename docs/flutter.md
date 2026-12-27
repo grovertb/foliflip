@@ -4,7 +4,7 @@
 
 A widget written in Dart, not a web view. It has no dependencies, and needs neither Material nor Cupertino.
 
-> Early version, not on pub.dev yet. Tried on a 120 Hz Android phone, but not yet on an iPhone or with a screen reader.
+> Early version, not on pub.dev yet. Tried on two Android phones, at 60 and 120 Hz, but not yet on an iPhone or with a screen reader.
 
 ## Install
 
@@ -135,22 +135,25 @@ Keep the same `book` between builds: a new one is read again.
 
 ### Mistakes in the file
 
-A book with a mistake throws a `BookError` when the viewer is built. To handle it, call `parseBook` before:
+A book with a mistake throws a `BookError` when the viewer is built. To handle it, call `parseBook` before. `book` also takes its result, and does not check it again:
 
 ```dart
+import 'package:flutter/foundation.dart';
 import 'package:foliflip/foliflip.dart';
 
-String? problemOf(Object? json) {
+Book? readBook(Object? json) {
   try {
-    parseBook(json);
-    return null;
+    return parseBook(json);
   } on BookError catch (error) {
-    return '${error.path} ${error.problem}'; // pages[3].height …
+    debugPrint('${error.path} ${error.problem}'); // pages[3].height …
+    return null;
   }
 }
 ```
 
 `onError` tells which image failed. Without it, Flutter reports the error.
+
+Until an image arrives, the page shows its number. If the good one fails, the page has a button to try again, and it also tries when the reader gets to it.
 
 ## Live pages
 
@@ -203,7 +206,7 @@ Pinch, double tap, two buttons, the trackpad, the `+`, `-` and `Escape` keys, an
 
 ## Accessibility
 
-- A screen reader finds the open pages, with their `alt`, `text` and hotspots. The others are hidden.
+- A screen reader finds the open pages, one after the other, each with its name, "Page 3 of 40", its `alt`, its `text` and its hotspots. The others are hidden.
 - The page number can be adjusted to turn the page, and the new one is announced.
 - With a keyboard, the arrows, Page Up, Page Down, Home and End turn the pages when the book has the focus.
 - With reduced motion, the pages fade instead of folding. The sheet still follows the finger.
@@ -220,6 +223,7 @@ final labels = FlipBookLabels(
   next: 'Página siguiente',
   zoomIn: 'Acercar',
   zoomOut: 'Alejar',
+  retry: 'Reintentar',
   pages: (n, total) => n.length > 1
       ? 'Páginas ${n[0]} y ${n[1]} de $total'
       : 'Página ${n[0]} de $total',
@@ -250,7 +254,7 @@ Give a `book`, or `pageCount` with `renderPage`.
 | `tapToTurn` | `false` | A tap turns the page |
 | `motion` | `FlipBookMotion.auto` | `auto` follows the device; `full` or `reduced` |
 | `controls` | `true` | Buttons and page number |
-| `labels` | English | `book`, `previous`, `next`, `zoomIn`, `zoomOut` and `pages` |
+| `labels` | English | `book`, `previous`, `next`, `zoomIn`, `zoomOut`, `retry` and `pages` |
 
 | Event | Gets |
 |---|---|
@@ -266,6 +270,8 @@ Give a `book`, or `pageCount` with `renderPage`.
 
 - PDF files.
 - The corner that lifts when the mouse is near.
+- `preventDefault()` in `onHotspotTap`: a link is never opened for you, and one to `#page` always turns.
+- `goTo` in `renderPage`: use the one of the controller.
 - `renderZoom`, `plugins` and `update()`. Here you build the widget again with other options.
 
 The [example](../packages/flutter/example/README.md) is a catalogue in one page, two pages and right to left.

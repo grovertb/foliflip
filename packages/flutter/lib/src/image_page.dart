@@ -8,13 +8,15 @@ import 'book.dart';
 import 'tappable.dart';
 
 /// A page of a book made of images.
-class ImagePage extends StatelessWidget {
+class ImagePage extends StatefulWidget {
   const ImagePage({
     super.key,
     required this.page,
     required this.sheetRatio,
     required this.index,
     required this.sharp,
+    required this.open,
+    required this.retry,
     required this.image,
     required this.onError,
     required this.onHotspot,
@@ -29,6 +31,12 @@ class ImagePage extends StatelessWidget {
 
   /// The page that needs its sharpest image.
   final ValueListenable<int?> sharp;
+
+  /// The pages that are open.
+  final ValueListenable<List<int>> open;
+
+  /// Text of the button to load the image again.
+  final String retry;
   final ImageProvider Function(String src) image;
   final void Function(Object error) onError;
   final void Function(Hotspot hotspot) onHotspot;
@@ -37,7 +45,45 @@ class ImagePage extends StatelessWidget {
   final Locale? locale;
 
   @override
+  State<ImagePage> createState() => _ImagePageState();
+}
+
+class _ImagePageState extends State<ImagePage> {
+  bool _failed = false;
+
+  /// How many times the images were asked for again.
+  int _tries = 0;
+  bool _open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _open = widget.open.value.contains(widget.index);
+    widget.open.addListener(_opened);
+  }
+
+  @override
+  void dispose() {
+    widget.open.removeListener(_opened);
+    super.dispose();
+  }
+
+  /// It may have failed before the reader got here.
+  void _opened() {
+    final was = _open;
+    _open = widget.open.value.contains(widget.index);
+    if (_open && !was && _failed) _again();
+  }
+
+  void _again() => setState(() {
+    _failed = false;
+    _tries++;
+  });
+
+  @override
   Widget build(BuildContext context) {
+    final ImagePage(:page, :sheetRatio, :index, :sharp, :image, :locale) =
+        widget;
     final ratio = page.width / page.height;
     final images = [...page.images.where((i) => !i.zoom)]
       ..sort((a, b) => a.width - b.width);
@@ -61,6 +107,8 @@ class ImagePage extends StatelessWidget {
                   child: ValueListenableBuilder(
                     valueListenable: sharp,
                     builder: (_, sharp, _) => _Picture(
+                      key: ValueKey(_tries),
+                      number: index + 1,
                       images: images,
                       best: sharp == index
                           ? page.images.reduce(
@@ -69,7 +117,10 @@ class ImagePage extends StatelessWidget {
                           : null,
                       width: box.maxWidth,
                       image: image,
-                      onError: onError,
+                      onError: widget.onError,
+                      onFailed: (failed) {
+                        if (failed != _failed) setState(() => _failed = failed);
+                      },
                     ),
                   ),
                 ),
@@ -92,7 +143,15 @@ class ImagePage extends StatelessWidget {
                     label: spot.label,
                     sortKey: const OrdinalSortKey(2),
                     link: spot.href != null && !spot.href!.startsWith('#'),
-                    onTap: () => onHotspot(spot),
+                    onTap: () => widget.onHotspot(spot),
+                  ),
+                ),
+              if (_failed)
+                Center(
+                  child: Padding(
+                    // Under the number of the page.
+                    padding: const EdgeInsets.only(top: 104),
+                    child: _Retry(label: widget.retry, onTap: _again),
                   ),
                 ),
             ],
@@ -109,16 +168,59 @@ class ImagePage extends StatelessWidget {
   }
 }
 
-/// The smallest image shows while the good one arrives, so the page is never
+class _Retry extends StatelessWidget {
+  const _Retry({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xFF1D1D1B),
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: Tappable(
+      label: label,
+      sortKey: const OrdinalSortKey(3),
+      radius: 22,
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: ExcludeSemantics(
+              child: Text(
+                label,
+                style: const TextStyle(color: Color(0xFFFDFCF8), fontSize: 15),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The number of the page shows until an image arrives, and the smallest image
+/// shows while the good one arrives, so the page is never
 /// empty.
 class _Picture extends StatefulWidget {
   const _Picture({
+    super.key,
+    required this.number,
     required this.images,
     required this.best,
     required this.width,
     required this.image,
     required this.onError,
+    required this.onFailed,
   });
+
+  final int number;
 
   /// From the smallest to the largest.
   final List<BookImage> images;
@@ -128,6 +230,10 @@ class _Picture extends StatefulWidget {
   final double width;
   final ImageProvider Function(String src) image;
   final void Function(Object error) onError;
+
+  /// The image for this size did not arrive, or another one is on its way.
+  /// Called after the frame.
+  final void Function(bool failed) onFailed;
 
   @override
   State<_Picture> createState() => _PictureState();
@@ -155,7 +261,12 @@ class _PictureState extends State<_Picture> {
     if (size <= _size) return;
     if (_size > 0) widget.image(widget.images[_size].src).evict();
     _size = size;
+    _tell(false);
   }
+
+  void _tell(bool failed) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) widget.onFailed(failed);
+  });
 
   Widget _show(int size, {ImageFrameBuilder? frame, required Widget failed}) =>
       Image(
@@ -167,7 +278,14 @@ class _PictureState extends State<_Picture> {
         excludeFromSemantics: true,
         frameBuilder: frame,
         errorBuilder: (_, error, _) {
-          if (size == _size && _failed.add(size)) widget.onError(error);
+          if (_failed.add(size)) {
+            // Out of the cache, or trying again would find the same failure.
+            widget.image(widget.images[size].src).evict();
+            if (size == _size) {
+              widget.onError(error);
+              _tell(true);
+            }
+          }
           return failed;
         },
       );
@@ -175,8 +293,21 @@ class _PictureState extends State<_Picture> {
   @override
   Widget build(BuildContext context) {
     _choose();
-    const empty = SizedBox.expand();
-    final small = _size == 0 ? empty : _show(0, failed: empty);
+    final number = ExcludeSemantics(
+      child: Center(
+        child: Text(
+          '${widget.number}',
+          style: const TextStyle(color: Color(0xFF6B6B66), fontSize: 28),
+        ),
+      ),
+    );
+    final small = _size == 0
+        ? number
+        : _show(
+            0,
+            failed: number,
+            frame: (_, child, frame, _) => frame == null ? number : child,
+          );
     final best = widget.best;
     return Stack(
       fit: StackFit.expand,
