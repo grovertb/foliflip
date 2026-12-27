@@ -220,6 +220,94 @@ void main() {
     ]);
   });
 
+  testWidgets('without pages it is empty, and keeps the one asked for', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    // A label of the app that needs a number.
+    FlipBook book(int count, {bool controls = true}) => FlipBook(
+      controller: controller,
+      pageCount: count,
+      initialPageIndex: 2,
+      controls: controls,
+      labels: FlipBookLabels(pages: (n, total) => '${n[0]} / $total'),
+      renderPage: (_, i) => LivePage(i),
+    );
+    for (final controls in [true, false]) {
+      await open(t, book(0, controls: controls), size: wide);
+      controller
+        ..next()
+        ..prev();
+      await t.pumpAndSettle();
+      expect(controller.visiblePages, isEmpty);
+      expect(alive, isEmpty);
+      expect(find.bySemanticsLabel('Next page'), findsNothing);
+    }
+    await open(t, book(8));
+    await t.pumpAndSettle();
+    expect(find.text('3 / 8'), findsOneWidget);
+    await open(t, book(0));
+    controller.goTo(5);
+    await open(t, book(8));
+    await t.pumpAndSettle();
+    expect(find.text('6 / 8'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    semantics.dispose();
+  });
+
+  testWidgets('one page stays, and two have a single sheet', (t) async {
+    for (final (count, spread, cover, last) in [
+      (1, FlipBookSpread.single, true, [0]),
+      (1, FlipBookSpread.double, true, [0]),
+      (1, FlipBookSpread.double, false, [0]),
+      (2, FlipBookSpread.single, true, [1]),
+      (2, FlipBookSpread.double, true, [1]),
+      (2, FlipBookSpread.double, false, [0, 1]),
+    ]) {
+      await t.pumpWidget(const SizedBox());
+      final r = await open(
+        t,
+        pagesOf(count, controller: controller, spread: spread, cover: cover),
+        size: wide,
+      );
+      await swipe(t, r.center, -200);
+      await t.pumpAndSettle();
+      controller.next();
+      await t.pumpAndSettle();
+      expect(controller.visiblePages, last);
+      expect(alive, hasLength(count));
+      controller.goTo(0);
+      await t.pumpAndSettle();
+      expect(controller.pageIndex, 0);
+    }
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('500 pages mount three, or six in pairs', (t) async {
+    for (final (spread, most) in [
+      (FlipBookSpread.single, 3),
+      (FlipBookSpread.double, 6),
+    ]) {
+      await open(
+        t,
+        pagesOf(500, controller: controller, spread: spread),
+        size: wide,
+      );
+      var top = 0;
+      for (final page in [499, 0, 250, 251, 252, 253, 100, 101]) {
+        controller.goTo(page);
+        for (var i = 0; i < 6; i++) {
+          await t.pump(const Duration(milliseconds: 60));
+          top = alive.length > top ? alive.length : top;
+        }
+        await t.pumpAndSettle();
+        top = alive.length > top ? alive.length : top;
+        expect(controller.visiblePages, contains(page));
+      }
+      expect(top, most);
+    }
+  });
+
   testWidgets('the newest order wins', (t) async {
     late void Function(TurnEnd) end;
     await open(t, pagesOf(8, controller: controller, onTurnEnd: (e) => end(e)));
@@ -368,6 +456,36 @@ void main() {
     expect(find.semantics.byValue('Page 8 of 8'), findsOne);
     semantics.dispose();
   });
+
+  for (final direction in TextDirection.values) {
+    testWidgets('two pages are read one after the other, ${direction.name}', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      await open(
+        t,
+        pagesOf(
+          8,
+          controller: controller,
+          spread: FlipBookSpread.double,
+          direction: direction,
+          initialPageIndex: 1,
+          renderPage: (_, i) => Column(
+            children: [for (final line in 'ab'.split('')) Text('$i$line')],
+          ),
+        ),
+        size: wide,
+      );
+      final read = t.semantics
+          .simulatedAccessibilityTraversal(
+            startNode: find.semantics.byLabel('Page 2 of 8'),
+            endNode: find.semantics.byLabel('2b'),
+          )
+          .map((n) => n.label);
+      expect(read, ['Page 2 of 8', '1a', '1b', 'Page 3 of 8', '2a', '2b']);
+      semantics.dispose();
+    });
+  }
 
   /// What changed for the screen reader: announced, or in a live region.
   List<String> spoken(WidgetTester t) => [

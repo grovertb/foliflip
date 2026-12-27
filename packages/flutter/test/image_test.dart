@@ -32,7 +32,7 @@ void main() {
   });
 
   FlipBook viewer(
-    Map<String, dynamic> book, {
+    Object book, {
     FlipBookController? controller,
     String baseUrl = 'https://example.com/catalogue/book.json',
   }) => FlipBook(
@@ -81,6 +81,101 @@ void main() {
     expect(errors, hasLength(1));
     expect(errors.single.pageIndex, 0);
     expect(errors.single.error, isStateError);
+    expect(t.takeException(), isNull);
+  });
+
+  group('with a bad network', () {
+    final again = find.text('Try again');
+    void fail(String name) =>
+        asked.remove(at(name))!.completeError(StateError('offline'));
+    void arrive(String name) =>
+        asked[at(name)]!.complete(ImageInfo(image: picture.clone()));
+
+    testWidgets('a page shows its number until an image arrives', (t) async {
+      await open(t, viewer(example));
+      expect(find.text('1'), findsOneWidget);
+      expect(again, findsNothing);
+      arrive('p1-320.webp');
+      await t.pump();
+      expect(find.text('1'), findsNothing);
+    });
+
+    testWidgets('a button tries again, over the hotspots', (t) async {
+      final semantics = t.ensureSemantics();
+      await open(t, viewer(example));
+      fail('p1-320.webp');
+      await t.pumpAndSettle();
+      expect(again, findsNothing, reason: 'the good one may still come');
+      fail('p1-1600.webp');
+      await t.pumpAndSettle();
+      expect(find.text('1'), findsOneWidget);
+      expect(
+        find.semantics.byLabel('Try again'),
+        containsSemantics(isButton: true, hasTapAction: true),
+      );
+      await t.tap(again);
+      await t.pumpAndSettle();
+      expect(again, findsNothing);
+      fail('p1-1600.webp');
+      await t.pumpAndSettle();
+      expect(errors, hasLength(2));
+      await t.tap(again);
+      await t.pumpAndSettle();
+      arrive('p1-1600.webp');
+      await t.pumpAndSettle();
+      expect(again, findsNothing);
+      expect(find.text('1'), findsNothing);
+      expect(taps, isEmpty);
+      expect(t.takeException(), isNull);
+      semantics.dispose();
+    });
+
+    testWidgets('a page that failed before tries again when it opens', (
+      t,
+    ) async {
+      final controller = FlipBookController();
+      addTearDown(controller.dispose);
+      await open(t, viewer(example, controller: controller));
+      controller.goTo(1, animate: false);
+      await t.pumpAndSettle();
+      final next = asked.keys.where((k) => k.contains('p3-')).toList();
+      expect(next, isNotEmpty);
+      for (final url in next) {
+        asked.remove(url)!.completeError(StateError('offline'));
+      }
+      await t.pumpAndSettle();
+      expect(errors.single.pageIndex, 2);
+      controller.next();
+      await t.pumpAndSettle();
+      expect(again, findsNothing);
+      expect(asked.keys, containsAll(next));
+    });
+  });
+
+  testWidgets('another book while it is open, also in the middle of a turn', (
+    t,
+  ) async {
+    final controller = FlipBookController();
+    addTearDown(controller.dispose);
+    await open(t, viewer(example, controller: controller));
+    controller.goTo(2);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 200));
+    final page = (example['pages'] as List)[2] as Map<String, dynamic>;
+    final short = {
+      ...example,
+      'title': 'Short',
+      'pages': [
+        for (final id in ['a', 'b'])
+          {...page, 'id': id, 'hotspots': <Object>[]},
+      ],
+    };
+    await open(t, viewer(short, controller: controller));
+    await t.pumpAndSettle();
+    expect(find.text('Page 2 of 2'), findsOneWidget);
+    await open(t, viewer(example, controller: controller));
+    await t.pumpAndSettle();
+    expect(find.text('Page 2 of 3'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -221,6 +316,27 @@ void main() {
     );
     expect(spot.top, closeTo(r.top + r.height * (0.25 + 0.2 / 2), 1));
     expect(spot.height, closeTo(r.height * 0.25 / 2, 1));
+  });
+
+  testWidgets('takes what parseBook returns, without reading it again', (
+    t,
+  ) async {
+    final book = parseBook(example);
+    await open(t, viewer(book));
+    expect(asked.keys, contains(at('p1-320.webp')));
+    expect(find.bySemanticsLabel(book.title), findsOneWidget);
+    // The same page after a change from the JSON to the checked book.
+    await open(t, viewer(example));
+    await open(t, viewer(book));
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('the text of the file is not a book', (t) async {
+    await t.pumpWidget(viewer(jsonEncode(example)));
+    expect(
+      t.takeException(),
+      isA<BookError>().having((e) => e.path, 'path', ''),
+    );
   });
 
   testWidgets('a bad book throws where it is built', (t) async {

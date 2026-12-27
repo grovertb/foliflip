@@ -34,6 +34,7 @@ class FlipBookLabels {
     this.pages = _pages,
     this.zoomIn = 'Zoom in',
     this.zoomOut = 'Zoom out',
+    this.retry = 'Try again',
   });
 
   /// Accessible name of the viewer. Default: the title of the book.
@@ -53,6 +54,9 @@ class FlipBookLabels {
 
   /// Name of the button that makes it smaller again.
   final String zoomOut;
+
+  /// Button over a page whose image did not arrive.
+  final String retry;
 
   static String _pages(List<int> n, int total) => n.length > 1
       ? 'Pages ${n[0]} and ${n[1]} of $total'

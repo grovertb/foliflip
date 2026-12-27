@@ -121,8 +121,10 @@ class Viewer extends ChangeNotifier {
   int? _second(int k) => pair ? _valid(2 * k - _lead + 1) : null;
   List<int> pagesOf(int k) => [?_first(k), ?_second(k)];
   List<int> get visiblePages => pagesOf(pos);
-  bool canGo(int step) => pos + step >= 0 && pos + step <= _last;
-  int _clamp(int i) => math.max(0, math.min(count - 1, i));
+  bool canGo(int step) => count > 0 && pos + step >= 0 && pos + step <= _last;
+
+  /// Without pages yet, the one asked for waits for them.
+  int _clamp(int i) => math.max(0, count == 0 ? i : math.min(count - 1, i));
 
   /// The page lies on the right of the spine.
   bool isRight(int i) => pair ? ((i + _lead).isOdd) != rtl : !rtl;
@@ -173,7 +175,10 @@ class Viewer extends ChangeNotifier {
   }
 
   void goTo(int target, {bool animate = true}) {
-    if (count == 0) return;
+    if (count == 0) {
+      index = pos = _clamp(target);
+      return;
+    }
     if (_landing) {
       _queued = () => goTo(target, animate: animate);
       return;

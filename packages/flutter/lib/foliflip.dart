@@ -2,6 +2,6 @@
 library;
 
 export 'src/book.dart'
-    show Book, BookError, BookImage, BookPage, Hotspot, parseBook;
+    show Book, BookError, BookImage, BookPage, Hotspot, parseBook, resolveUrl;
 export 'src/flip_book.dart' show FlipBook, FlipBookController;
 export 'src/options.dart';

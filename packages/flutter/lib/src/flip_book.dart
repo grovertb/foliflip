@@ -98,9 +98,12 @@ class FlipBook extends StatefulWidget {
   /// Turns the pages from outside.
   final FlipBookController? controller;
 
-  /// The decoded JSON of a book. A bad one throws a [BookError] when the
-  /// viewer is built: to handle it, call [parseBook] before.
-  final Map<String, dynamic>? book;
+  /// The decoded JSON of a book, or the [Book] that [parseBook] returns.
+  ///
+  /// Anything else, or a JSON with a mistake, throws a [BookError] when the
+  /// viewer is built. To handle it, call [parseBook] before and give its
+  /// result, which is not checked again.
+  final Object? book;
 
   /// Address of that JSON: its images and links are relative to it.
   final String baseUrl;
@@ -184,6 +187,9 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   Book? _book;
   BookError? _problem;
 
+  /// The open pages, for the ones that failed to load.
+  late final _open = ValueNotifier(_viewer.visiblePages);
+
   /// The content of the mounted pages. The same widget again is not rebuilt.
   final _contents = <int, Widget>{};
 
@@ -244,6 +250,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       }),
       onFade: () => _fade.forward(from: 0.2),
       onPageChange: (event) => _outsideBuild(() {
+        _open.value = event.visiblePages;
         _announce(_label(event.visiblePages));
         widget.controller?._changed();
         widget.onPageChange?.call(event);
@@ -297,6 +304,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
     FocusManager.instance.removeListener(_showFocused);
     _zoom.dispose();
     _viewer.dispose();
+    _open.dispose();
     _fade.dispose();
     _focus.dispose();
     super.dispose();
@@ -305,9 +313,10 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   void _parse() {
     _book = null;
     _problem = null;
-    if (widget.book == null) return;
+    final book = widget.book;
+    if (book == null) return;
     try {
-      _book = parseBook(widget.book);
+      _book = book is Book ? book : parseBook(book);
     } on BookError catch (error) {
       // Thrown again in build, so that it only replaces this widget.
       _problem = error;
@@ -403,9 +412,9 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
         _zoom.by(1.5, _focusedPoint);
       case LogicalKeyboardKey.minus || LogicalKeyboardKey.numpadSubtract:
         _zoom.by(1 / 1.5, _focusedPoint);
-      case _ when !_zoom.enlarged || HardwareKeyboard.instance.isShiftPressed:
+      case _ when HardwareKeyboard.instance.isShiftPressed:
         return false;
-      case LogicalKeyboardKey.escape:
+      case LogicalKeyboardKey.escape when _zoom.enlarged || _zoom.movable:
         _zoom.to(1);
       case _ when !_zoom.movable:
         return false;
@@ -510,6 +519,8 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       sheetRatio: _ratio,
       index: i,
       sharp: _zoom.sharp,
+      open: _open,
+      retry: widget.labels.retry,
       image: (src) {
         final url = resolveUrl(src, widget.baseUrl);
         return widget.imageProvider?.call(url) ?? NetworkImage(url);
@@ -520,8 +531,10 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
     );
   }
 
-  String _label(List<int> pages) =>
-      widget.labels.pages([for (final i in pages) i + 1], _viewer.count);
+  /// The app never gets an empty list to write a page number.
+  String _label(List<int> pages) => pages.isEmpty
+      ? ''
+      : widget.labels.pages([for (final i in pages) i + 1], _viewer.count);
 
   Locale? get _locale {
     final parts = _book?.lang?.split('-');
@@ -614,7 +627,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
                     child: Center(child: _pages()),
                   ),
                 ),
-                if (!widget.controls)
+                if (!widget.controls && _count > 0)
                   Positioned(
                     left: 0,
                     right: 0,
@@ -627,7 +640,10 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
           ),
         ),
         if (widget.controls)
-          SizedBox(height: bar, child: _bar(style.color ?? _ink)),
+          SizedBox(
+            height: bar,
+            child: _count > 0 ? _bar(style.color ?? _ink) : null,
+          ),
       ],
     );
   }
@@ -667,7 +683,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
       if (HardwareKeyboard.instance.isControlPressed) {
         final by = event.scrollDelta.dy.clamp(-25, 25);
         act = () => _zoom.scaleAt(at, math.exp(-by * 0.01));
-      } else if (_zoom.enlarged) {
+      } else if (_zoom.enlarged || _zoom.movable) {
         act = () => _zoom.scroll(event.scrollDelta);
       } else {
         return;
@@ -766,7 +782,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
                   GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
                     TapGestureRecognizer.new,
                     (tap) => tap.onTapUp = (d) {
-                      if (_zoom.enlarged) return;
+                      if (_zoom.movable) return;
                       // Not the local position: the book may have been enlarged
                       // when the finger came down.
                       final x = _box.globalToLocal(d.globalPosition).dx;
@@ -863,7 +879,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   );
 
   Widget _zoomButton(int way, Color color) => ValueListenableBuilder(
-    valueListenable: _zoom.rested,
+    valueListenable: _zoom.aimed,
     builder: (_, _, _) => _button(
       way > 0 ? widget.labels.zoomIn : widget.labels.zoomOut,
       _Sign(color, plus: way > 0),

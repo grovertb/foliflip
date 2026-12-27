@@ -48,8 +48,8 @@ class Zoom extends ChangeNotifier {
   /// Runs now, or after the frame if the widgets are being built.
   final void Function(VoidCallback) outsideBuild;
 
-  /// Scale at rest, for the buttons.
-  final rested = ValueNotifier(1.0);
+  /// The scale it goes to, for the buttons.
+  final aimed = ValueNotifier(1.0);
 
   /// The page that needs its sharpest image.
   final sharp = ValueNotifier<int?>(null);
@@ -62,7 +62,8 @@ class Zoom extends ChangeNotifier {
 
   _View _view = _normal;
 
-  /// Where the book is going, or where it rests.
+  /// Where the book is going, or where it rests. A glide follows it if it
+  /// changes on the way. In the hand, only its scale counts.
   _View _goal = _normal;
   _View _from = _normal;
   int _ms = 0;
@@ -81,52 +82,67 @@ class Zoom extends ChangeNotifier {
   double get scale => _view.$1;
   Offset get offset => _view.$2;
   bool get enlarged => scale != 1;
-  bool get canZoomIn => rested.value < _max;
-  bool get canZoomOut => rested.value > 1;
+  bool get canZoomIn => aimed.value < _max;
+  bool get canZoomOut => aimed.value > 1;
   Offset get _middle => _stage.center(Offset.zero);
   bool get _returning => _ticker.isActive && _goal == _normal;
 
-  /// Enlarged, and not on its way back: what moves the book must not stop it.
-  bool get movable => enlarged && !_returning;
+  /// Enlarged or about to be, and not on its way back: what moves the book must
+  /// not stop it.
+  bool get movable => _goal.$1 != 1;
 
   /// The next finger can turn the page.
-  bool get canTurn => fingers.isEmpty && (!enlarged || _returning);
+  bool get canTurn => fingers.isEmpty && !movable;
 
   Matrix4 get matrix =>
       Matrix4.diagonal3Values(scale, scale, 1)
         ..setTranslationRaw(offset.dx, offset.dy, 0);
 
-  void zoomIn() => to(scale < _double ? _double : _max);
-  void zoomOut() => to(scale > _double ? _double : 1);
-  void toggle(Offset at) => to(enlarged ? 1 : _double, at);
-  void by(double factor, [Offset? at]) => to(scale * factor, at);
+  // From where the book is going, so that two quick presses count as two.
+  void zoomIn() => to(_goal.$1 < _double ? _double : _max);
+  void zoomOut() => to(_goal.$1 > _double ? _double : 1);
+  void toggle(Offset at) => to(movable ? 1 : _double, at);
+  void by(double factor, [Offset? at]) => to(_goal.$1 * factor, at);
 
   /// Glides to a scale around a point of the stage. Default: its middle.
   void to(double scale, [Offset? at]) {
+    final from = at == null && !_held ? _goal : _view;
     // A finger that had the book does not take it back.
     _held = false;
-    _glide(_around(at ?? _middle, scale.clamp(1.0, _max)));
+    _glide(_around(at ?? _middle, scale.clamp(1.0, _max), from));
   }
 
   /// Moves by a part of the stage.
   void move(double dx, double dy) =>
-      _glide((scale, offset + Offset(dx * _stage.width, dy * _stage.height)));
+      _shove(Offset(dx * _stage.width, dy * _stage.height));
 
   /// Brings a point of the stage to the middle.
-  void center(Offset point) => _glide((scale, offset + _middle - point));
+  void center(Offset point) {
+    final (s, at) = _around(point, _goal.$1);
+    _glide((s, at + _middle - point));
+  }
 
-  // Wheels already go little by little: they move at once.
+  void _shove(Offset by) {
+    final (s, at) = _held ? _around(_middle, _goal.$1) : _goal;
+    _glide((s, at + by));
+  }
+
+  // Wheels already go little by little: they move at once, or change where a
+  // glide goes.
 
   void scroll(Offset delta) {
-    if (movable) _jump((scale, offset - delta));
+    if (movable) _jump((_goal.$1, _goal.$2 - delta));
   }
 
   void scaleAt(Offset at, double factor) =>
-      _jump(_around(at, (scale * factor).clamp(1.0, _max)));
+      _jump(_around(at, (_goal.$1 * factor).clamp(1.0, _max)));
 
   // Fingers and trackpads.
 
   bool _held = false;
+
+  /// The fingers have moved it since they took it.
+  bool _dragged = false;
   Offset _grip = Offset.zero;
   double _gripScale = 1;
 
@@ -140,6 +156,7 @@ class Zoom extends ChangeNotifier {
   void grab(Offset at) {
     _stop();
     _held = true;
+    _dragged = false;
     _grip = (at - offset) / scale;
     _gripScale = scale;
     _over = offset - _bound(_view).$2;
@@ -154,14 +171,21 @@ class Zoom extends ChangeNotifier {
         ? (_gripScale * factor).clamp(0.8, _max * 1.2)
         : (_gripScale * factor).clamp(1.0, math.max<double>(_max, _gripScale));
     final to = at - _grip * s;
+    final before = scale;
+    _dragged = true;
     _place((s, loose ? to : _bound((s, to - _over)).$2 + _over));
+    // One finger never changes the scale: if it stopped the book on its way to
+    // one, that one still comes.
+    if (scale != before) _goal = _view;
   }
 
   void release([Offset velocity = Offset.zero]) {
     if (!_held) return;
     _held = false;
+    final aim = _goal.$1;
+    if (!_dragged && aim != scale) return _glide(_goal);
     final more = reduced() ? Offset.zero : velocity * _fling;
-    final (s, at) = _around(_middle, scale < 1.05 ? 1 : math.min(scale, _max));
+    final (s, at) = _around(_middle, aim < 1.05 ? 1 : math.min(aim, _max));
     _glide((s, at + more), more == Offset.zero ? 260 : 420);
   }
 
@@ -255,8 +279,10 @@ class Zoom extends ChangeNotifier {
   }
 
   /// Another scale, with what is under a point where it is.
-  _View _around(Offset at, double scale) =>
-      (scale, at - (at - offset) / this.scale * scale);
+  _View _around(Offset at, double scale, [_View? from]) {
+    final (s, offset) = from ?? _view;
+    return (scale, at - (at - offset) / s * scale);
+  }
 
   void _place(_View view) {
     // A sheet may be in the hand.
@@ -268,6 +294,7 @@ class Zoom extends ChangeNotifier {
   void _glide(_View to, [int ms = 260]) {
     _stop();
     _goal = _bound(to);
+    _tell();
     if (reduced() ||
         ((_goal.$1 - scale).abs() < 0.001 &&
             (_goal.$2 - offset).distance < 0.01)) {
@@ -280,10 +307,15 @@ class Zoom extends ChangeNotifier {
   }
 
   void _jump(_View to) {
+    _goal = _bound(to);
+    _tell();
+    if (_ticker.isActive) return;
     _stop();
-    _place(_goal = _bound(to));
+    _place(_goal);
     _timer = Timer(const Duration(milliseconds: 150), _rest);
   }
+
+  void _tell() => outsideBuild(() => aimed.value = _goal.$1);
 
   void _stop() {
     _ticker.stop();
@@ -298,7 +330,7 @@ class Zoom extends ChangeNotifier {
     _page = pages.reduce((a, b) => far(b) < far(a) ? b : a);
     _spot = (at - _area(_page).topLeft) / math.max(1, viewer.h);
     outsideBuild(() {
-      rested.value = scale;
+      aimed.value = scale;
       sharp.value = scale > _sharp && viewer.turn == null ? _page : null;
     });
   }
@@ -307,7 +339,7 @@ class Zoom extends ChangeNotifier {
   void dispose() {
     _timer?.cancel();
     _ticker.dispose();
-    rested.dispose();
+    aimed.dispose();
     sharp.dispose();
     super.dispose();
   }
@@ -357,7 +389,7 @@ class ZoomGesture extends OneSequenceGestureRecognizer {
     if (_fingers.length == 1) {
       zoom.arrive(event);
       _press = event;
-      if (zoom.enlarged) _hold(event.localPosition, event.kind);
+      if (zoom.movable) _hold(event.localPosition, event.kind);
       return;
     }
     _press = null;
