@@ -30,7 +30,7 @@ createFlipBook(document.getElementById('book')!, {
 
 The container needs its own height. For pages made of images, with places to tap, describe them in [a JSON file](docs/books.md).
 
-**[Documentation](docs/README.md)** · **Coming from [page-flip](docs/migrate-from-page-flip.md) or [react-pageflip](docs/migrate-from-react-pageflip.md)?**
+**[Documentation](docs/README.md)** · **[Vue, Svelte, Angular and WordPress](docs/recipes.md)** · **Coming from [page-flip](docs/migrate-from-page-flip.md) or [react-pageflip](docs/migrate-from-react-pageflip.md)?**
 
 **Not included:** curved paper, hard covers, sound.
 

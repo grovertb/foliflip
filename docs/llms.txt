@@ -10,6 +10,7 @@ On the web, the container needs a height of its own, and `foliflip/style.css` mu
 - [Books](books.md): the JSON file with pages, images and places to tap
 - [Options, methods and events](options.md): everything it accepts
 - [Accessibility](accessibility.md): what it does and what is up to you
+- [Recipes](recipes.md): complete components for Vue, Svelte and Angular, a page without a bundler, WordPress, and a WebView for React Native
 - [React Native](react-native.md): the component for phone apps, not published yet
 - [Flutter](flutter.md): the widget, not published yet
 - [Coming from page-flip](migrate-from-page-flip.md): equivalent options, methods and events

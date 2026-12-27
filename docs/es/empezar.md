@@ -38,6 +38,7 @@ Arrastra una esquina, o usa los botones o las flechas. Desde unos 725 px de anch
 | Imágenes, con o sin productos para tocar | Un [libro](../books.md) en JSON |
 | HTML | `pageCount` y `renderPage`, como arriba |
 | Componentes de React | [`@foliflip/react`](../../packages/react/README.md) |
+| Vue, Svelte, Angular, WordPress o una página sin compilador | Una [receta](recetas.md) |
 | Un PDF | [`@foliflip/pdf`](../../packages/pdf/README.md) |
 | Una app para teléfonos | [React Native](react-native.md) o [Flutter](flutter.md) |
 
@@ -45,4 +46,4 @@ Arrastra una esquina, o usa los botones o las flechas. Desde unos 725 px de anch
 - Solo existen las páginas abiertas y sus vecinas. Lo que una página deba recordar va fuera de ella.
 - Al quitar el contenedor, llama a `destroy()` en lo que devuelve `createFlipBook`.
 
-También en español: [React Native](react-native.md), [Flutter](flutter.md), y cómo migrar desde [page-flip](migrar-desde-page-flip.md) o [react-pageflip](migrar-desde-react-pageflip.md). El resto de la documentación está [en inglés](../README.md).
+También en español: [recetas](recetas.md), [React Native](react-native.md), [Flutter](flutter.md), y cómo migrar desde [page-flip](migrar-desde-page-flip.md) o [react-pageflip](migrar-desde-react-pageflip.md). El resto de la documentación está [en inglés](../README.md).
