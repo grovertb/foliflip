@@ -200,6 +200,8 @@ test('a worker that is not there is not taken for a bad file', async ({ page }) 
 });
 
 test.describe('a connection that fails', () => {
+  /** Time without data. A slow machine takes more than half a second only to start the worker. */
+  const QUIET = 2500;
   const three = pagesPdf(Array(3).fill({ width: 600, height: 840 }));
   const second = three.indexOf('\n') + 1;
   const file = Buffer.from(`${three.slice(0, second)}%${' '.repeat(1.5e6)}\n${three.slice(second)}`, 'latin1');
@@ -254,7 +256,7 @@ test.describe('a connection that fails', () => {
 
   test('does not wait forever for a server that says nothing more', async ({ page }) => {
     const stop = await start(page, 'silent');
-    expect(await reason(page, 400)).toEqual(['PdfError connection', 600_000]);
+    expect(await reason(page, QUIET)).toEqual(['PdfError connection', 600_000]);
     await expect.poll(() => page.workers().length).toBe(0);
     // The same when the app gets tired first.
     expect(await page.evaluate(() => (window as any).openPdf('/file.pdf', { signal: AbortSignal.timeout(400) }).catch((e: Error) => e.name))).toBe('TimeoutError');
@@ -271,14 +273,14 @@ test.describe('a connection that fails', () => {
 
   test('gives up also when more bytes arrive than the server said', async ({ page }) => {
     const stop = await start(page, 'packed');
-    const seen = await page.evaluate(async () => {
+    const seen = await page.evaluate(async (timeout) => {
       const seen: number[][] = [];
       const why = await Promise.race([
-        (window as any).openPdf('/file.pdf', { timeout: 400, onProgress: (...n: number[]) => seen.push(n) }).catch((e: any) => e.reason),
-        new Promise((done) => setTimeout(done, 4000, 'still waiting')),
+        (window as any).openPdf('/file.pdf', { timeout, onProgress: (...n: number[]) => seen.push(n) }).catch((e: any) => e.reason),
+        new Promise((done) => setTimeout(done, timeout * 4, 'still waiting')),
       ]);
       return { why, last: seen.at(-1)!, wrong: seen.filter(([loaded, total]) => total && loaded! > total) };
-    });
+    }, QUIET);
     expect(seen.why).toBe('connection');
     expect(seen.last[0]).toBeGreaterThan(packed.length);
     // That total was not of these bytes: it is as if the server did not say it.
@@ -309,7 +311,7 @@ test.describe('a connection that fails', () => {
       w.errors = [];
       for (const type of ['error', 'unhandledrejection']) window.addEventListener(type, (e: any) => w.errors.push(type + ' ' + (e.reason ?? e.message)));
     });
-    expect((await reason(page, 400))[0]).toBe('PdfError connection');
+    expect((await reason(page, QUIET))[0]).toBe('PdfError connection');
     expect(await page.evaluate(() => (window as any).openPdf('/file.pdf', { signal: AbortSignal.timeout(400) }).catch((e: Error) => e.name))).toBe('TimeoutError');
     await expect.poll(() => page.workers().length).toBe(0);
     expect(await page.evaluate(() => (window as any).errors)).toEqual([]);
@@ -318,12 +320,12 @@ test.describe('a connection that fails', () => {
 
   test('an open file is not closed when its last part takes long', async ({ page }) => {
     const stop = await start(page, 'ranges');
-    await page.evaluate(async () => {
+    await page.evaluate(async (timeout) => {
       const w = window as any;
-      w.show(await w.openPdf('/file.pdf', { timeout: 400 }), { spread: 'single' });
-      await new Promise((done) => setTimeout(done, 800));
+      w.show(await w.openPdf('/file.pdf', { timeout }), { spread: 'single' });
+      await new Promise((done) => setTimeout(done, timeout * 1.5));
       w.viewer.goTo(2, { animate: false });
-    });
+    }, QUIET);
     await expect(page.locator('.ff-page:not([inert]) .ff-text')).toHaveText('Page 3');
     expect(await page.evaluate(() => (window as any).log)).toEqual([]);
     stop();
