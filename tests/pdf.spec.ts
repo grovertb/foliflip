@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { emptyPdf, lockedPdf, longPdf, pagesPdf } from '../packages/pdf/test/hard-pdf.ts';
@@ -9,7 +12,7 @@ const pdf = fileURLToPath(new URL('../packages/pdf/', import.meta.url));
 const types: Record<string, string> = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', pdf: 'application/pdf' };
 
 /** sample.pdf: six pages. The second one is wide and the third one has a JPEG 2000 photo with red and blue squares. */
-async function open(page: Page, { options = '{}', viewport = { width: 390, height: 700 }, files = {} as Record<string, string> } = {}) {
+async function open(page: Page, { options = '{}', viewport = { width: 390, height: 700 }, files = {} as Record<string, string>, origin = '' } = {}) {
   await page.setViewportSize(viewport);
   await page.route('**/fixture/**', (route) => {
     const path = new URL(route.request().url()).pathname.slice('/fixture/'.length);
@@ -24,7 +27,7 @@ async function open(page: Page, { options = '{}', viewport = { width: 390, heigh
       return route.fulfill({ status: 404 });
     }
   });
-  await page.goto('/fixture/');
+  await page.goto(`${origin}/fixture/`);
   await page.evaluate(async (options) => {
     const { createFlipBook } = await import('/dist/foliflip.min.js' as string);
     const { zoom } = await import('/dist/zoom.min.js' as string);
@@ -109,7 +112,7 @@ test('says why a file does not open, and can be stopped', async ({ page }) => {
   await open(page);
   const result = await page.evaluate(async () => {
     const w = window as any;
-    const name = (p: Promise<unknown>) => p.then(() => 'opened', (e) => e.name);
+    const name = (p: Promise<unknown>) => p.then(() => 'opened', (e) => (e.name === 'PdfError' ? [e.reason, e.status] : e.name));
     const file = await (await fetch('/fixture/sample.pdf')).blob();
     const early = new AbortController();
     early.abort();
@@ -120,7 +123,7 @@ test('says why a file does not open, and can be stopped', async ({ page }) => {
     const good = await name(w.openPdf('/fixture/sample.pdf', { onProgress: (...n: number[]) => seen.push(n) }));
     return [await name(w.openPdf(new Blob(['hello']))), await name(w.openPdf('/fixture/none.pdf')), await name(w.openPdf(file, { signal: early.signal })), await stopped, good, seen.length > 0];
   });
-  expect(result).toEqual(['InvalidPDFException', 'ResponseException', 'AbortError', 'AbortError', 'opened', true]);
+  expect(result).toEqual([['invalid-file', undefined], ['server', 404], 'AbortError', 'AbortError', 'opened', true]);
 });
 
 test('closing a file with its viewer open reports nothing and stops its workers', async ({ page }) => {
@@ -185,7 +188,144 @@ test('hidden while it draws, it draws when it shows', async ({ page }) => {
 test('says that the browser is too old', async ({ page }) => {
   await page.addInitScript(() => delete (URL as any).parse);
   await open(page, { options: "{ pdfjs: { GlobalWorkerOptions: {}, getDocument() { URL.parse = () => null; throw new TypeError('x is not a function'); } } }" });
-  expect(await page.evaluate(() => (window as any).openPdf('/fixture/sample.pdf').catch((e: Error) => e.message))).toContain('too old');
+  expect(await page.evaluate(() => (window as any).openPdf('/fixture/sample.pdf').catch((e: any) => [e.name, e.reason, e.cause.name]))).toEqual(['PdfError', 'old-browser', 'TypeError']);
+});
+
+test('a worker that is not there is not taken for a bad file', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await open(page, { options: "{ workerSrc: '/fixture/none.mjs' }" });
+  expect(await page.evaluate(() => (window as any).openPdf('/fixture/sample.pdf').catch((e: any) => [e.name, e.reason]))).toEqual(['PdfError', 'unknown']);
+  expect(errors).toEqual([]);
+});
+
+test.describe('a connection that fails', () => {
+  const file = Buffer.from(pagesPdf(Array(3).fill({ width: 600, height: 840 })).replace('\n', `\n%${' '.repeat(1.5e6)}\n`), 'latin1');
+  /** The table of this one is at its end and its only page in the middle, each in a piece of its own. */
+  const apart = Buffer.from(pagesPdf(Array(3).fill({ width: 600, height: 840, content: ' '.repeat(3e5) })).replace('/Count 3 /Kids [4 0 R 6 0 R 8 0 R]', '/Count 1 /Kids [6 0 R            ]'), 'latin1');
+  /** It takes half the bytes when it travels, so more arrive than the server says. */
+  const packed = gzipSync(pagesPdf([{ width: 600, height: 840, content: Array.from({ length: 2e5 }, (_, i) => ((i * 2654435761) >>> 0).toString(16)).join('') }]));
+  /**
+   * - cut, silent, packed: sends part of the file, and then closes or says nothing more
+   * - ranges: the same, but it gives any other piece that is asked for
+   * - page cut, page refused, end silent: gives the pieces that are asked for, except the one with the page or with the table
+   */
+  type Kind = 'cut' | 'silent' | 'packed' | 'ranges' | 'page cut' | 'page refused' | 'end silent';
+  const start = async (page: Page, kind: Kind) => {
+    const body = /^(page|end)/.test(kind) ? apart : kind === 'packed' ? packed : file;
+    const lost = kind === 'end silent' ? body.length - 1 : kind.startsWith('page') ? body.indexOf('\n6 0 obj') : -1;
+    const server = createServer((req, res) => {
+      if (req.url !== '/file.pdf') return void res.writeHead(404).end();
+      const [from, to] = (/(\d+)-(\d+)/.exec(req.headers.range ?? '') ?? []).slice(1).map(Number);
+      if (to) {
+        const piece = body.subarray(from, to + 1);
+        if (from! <= lost && lost <= to) {
+          if (kind === 'page refused') res.destroy();
+          else if (kind === 'page cut') res.writeHead(206, { 'content-length': piece.length }).write(piece.subarray(0, 1000), () => setTimeout(() => res.destroy(), 100));
+          return;
+        }
+        return void res.writeHead(206, { 'content-length': piece.length }).end(piece);
+      }
+      res.writeHead(200, { 'content-length': body.length, ...(kind === 'packed' ? { 'content-encoding': 'gzip' } : (kind === 'ranges' || body === apart) && { 'accept-ranges': 'bytes' }) });
+      res.write(body.subarray(0, body === apart ? 1000 : kind === 'packed' ? body.length * 0.8 : 600_000), () => kind === 'cut' && setTimeout(() => res.destroy(), 100));
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    // The same address for the page and the file: browsers ask for permission otherwise.
+    await page.route('**/dist/**', (route) => route.fulfill({ contentType: route.request().url().endsWith('css') ? 'text/css' : 'text/javascript', body: readFileSync(`${pdf}../web${new URL(route.request().url()).pathname}`) }));
+    await open(page, { origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+    return () => (server.close(), server.closeAllConnections());
+  };
+  /** Why it did not open, and how much had arrived. */
+  const reason = (page: Page, timeout?: number) =>
+    page.evaluate(async (timeout) => {
+      let read = 0;
+      const why = await (window as any).openPdf('/file.pdf', { timeout, onProgress: (n: number) => (read = n) }).then(() => 'opened', (e: any) => e.name + ' ' + e.reason);
+      return [why, read];
+    }, timeout);
+
+  test('says so when it is cut halfway, or cannot be made', async ({ page }) => {
+    const stop = await start(page, 'cut');
+    expect(await reason(page)).toEqual(['PdfError connection', 600_000]);
+    stop();
+    expect(await reason(page)).toEqual(['PdfError connection', 0]);
+  });
+
+  test('does not wait forever for a server that says nothing more', async ({ page }) => {
+    const stop = await start(page, 'silent');
+    expect(await reason(page, 400)).toEqual(['PdfError connection', 600_000]);
+    await expect.poll(() => page.workers().length).toBe(0);
+    // The same when the app gets tired first.
+    expect(await page.evaluate(() => (window as any).openPdf('/file.pdf', { signal: AbortSignal.timeout(400) }).catch((e: Error) => e.name))).toBe('TimeoutError');
+    await expect.poll(() => page.workers().length).toBe(0);
+    stop();
+  });
+
+  for (const kind of ['page cut', 'page refused'] as const)
+    test(`does not blame the file when the piece of its page is lost: ${kind}`, async ({ page }) => {
+      const stop = await start(page, kind);
+      expect((await reason(page))[0]).toBe('PdfError connection');
+      stop();
+    });
+
+  test('gives up also when more bytes arrive than the server said', async ({ page }) => {
+    const stop = await start(page, 'packed');
+    const seen = await page.evaluate(async () => {
+      const seen: number[][] = [];
+      const why = await Promise.race([
+        (window as any).openPdf('/file.pdf', { timeout: 400, onProgress: (...n: number[]) => seen.push(n) }).catch((e: any) => e.reason),
+        new Promise((done) => setTimeout(done, 4000, 'still waiting')),
+      ]);
+      return { why, last: seen.at(-1)!, wrong: seen.filter(([loaded, total]) => total && loaded! > total) };
+    });
+    expect(seen.why).toBe('connection');
+    expect(seen.last[0]).toBeGreaterThan(packed.length);
+    // That total was not of these bytes: it is as if the server did not say it.
+    expect(seen.last[1]).toBe(0);
+    expect(seen.wrong).toEqual([]);
+    stop();
+  });
+
+  test('a very long timeout waits, as 0 does', async ({ page }) => {
+    await open(page);
+    for (const timeout of [Infinity, 3e9, 0])
+      expect(await page.evaluate((timeout) => (window as any).openPdf('/fixture/sample.pdf', { timeout }).then((p: any) => p.pageCount, String), timeout)).toBe(6);
+  });
+
+  test('an error of onProgress is of the app: it is reported and the file opens', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await open(page);
+    expect(await page.evaluate(() => (window as any).openPdf('/fixture/sample.pdf', { onProgress() { throw new Error('mine'); } }).then((p: any) => p.pageCount, String))).toBe(6);
+    expect(new Set(errors)).toEqual(new Set(['mine']));
+  });
+
+  // PDF.js leaves a promise without an answer inside its worker. Playwright reports it as an error of the page, but the page does not get it.
+  test('stopped while it waits for the end of the file, the page gets no other error', async ({ page }) => {
+    const stop = await start(page, 'end silent');
+    await page.evaluate(() => {
+      const w = window as any;
+      w.errors = [];
+      for (const type of ['error', 'unhandledrejection']) window.addEventListener(type, (e: any) => w.errors.push(type + ' ' + (e.reason ?? e.message)));
+    });
+    expect((await reason(page, 400))[0]).toBe('PdfError connection');
+    expect(await page.evaluate(() => (window as any).openPdf('/file.pdf', { signal: AbortSignal.timeout(400) }).catch((e: Error) => e.name))).toBe('TimeoutError');
+    await expect.poll(() => page.workers().length).toBe(0);
+    expect(await page.evaluate(() => (window as any).errors)).toEqual([]);
+    stop();
+  });
+
+  test('an open file is not closed when its last part takes long', async ({ page }) => {
+    const stop = await start(page, 'ranges');
+    await page.evaluate(async () => {
+      const w = window as any;
+      w.show(await w.openPdf('/file.pdf', { timeout: 400 }), { spread: 'single' });
+      await new Promise((done) => setTimeout(done, 800));
+      w.viewer.goTo(2, { animate: false });
+    });
+    await expect(page.locator('.ff-page:not([inert]) .ff-text')).toHaveText('Page 3');
+    expect(await page.evaluate(() => (window as any).log)).toEqual([]);
+    stop();
+  });
 });
 
 test.describe('links', () => {
@@ -243,16 +383,33 @@ test.describe('links', () => {
       await expect(page.locator('.foliflip')).toBeFocused();
     });
 
-  test('a web page opens in another tab, that cannot reach this one', async ({ page, context }) => {
+  test('a web page opens in the same tab, as the ones of a book', async ({ page, context }) => {
     await context.route('https://shop.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Shop' }));
     await show(page);
+    await page.getByRole('link', { name: 'The shop' }).click();
+    await expect(page).toHaveURL('https://shop.test/rice?a=1');
+  });
+
+  test('the app is told about the links that leave the book, and can stop them', async ({ page }) => {
+    await show(page, 0, { options: '{ onLinkTap(e) { window.log.push([e.href, e.pageIndex]); e.preventDefault(); } }' });
+    await page.getByRole('link', { name: 'The shop' }).click();
+    await page.getByRole('link', { name: 'Write to us' }).press('Enter');
+    await page.getByRole('button', { name: 'Chapter one' }).click();
+    await expect.poll(() => at(page)).toBe(2);
+    expect(await page.evaluate(() => (window as any).log)).toEqual([['https://shop.test/rice?a=1', 0], [expect.stringMatching(/^mailto:/), 0]]);
+    expect(page.url()).toContain('/fixture/');
+  });
+
+  test('or in another tab, that cannot reach this one', async ({ page, context }) => {
+    await context.route('https://shop.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Shop' }));
+    await show(page, 0, { options: "{ linkTarget: '_blank' }" });
     const [shop] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'The shop' }).click()]);
     await shop.waitForLoadState();
     expect(shop.url()).toBe('https://shop.test/rice?a=1');
     expect(await shop.evaluate(() => window.opener)).toBeNull();
     expect(await at(page)).toBe(0);
     // Mail and telephone have no tab to open.
-    await expect(page.getByRole('link', { name: 'Write to us' })).toHaveAttribute('target', '');
+    await expect(page.getByRole('link', { name: 'Write to us' })).not.toHaveAttribute('target');
   });
 
   test('a screen reader finds only the links that work', async ({ page }) => {
@@ -371,7 +528,7 @@ test.describe('links', () => {
 
   test('a link of two lines only takes its words', async ({ page, context }) => {
     await context.route(/https:\/\/(first|split)\.test/, (route) => route.fulfill({ contentType: 'text/html', body: 'Hi' }));
-    await show(page, 6);
+    await show(page, 6, { options: "{ linkTarget: '_blank' }" });
     await expect(link(page, 'first')).toBeVisible();
     const box = (await picture(page).boundingBox())!;
     const scale = Math.min(box.width / 600, box.height / 840);
@@ -416,7 +573,7 @@ test.describe('links', () => {
 test.describe('hard files', () => {
   const A4 = { width: 600, height: 840 };
   const three = pagesPdf([A4, A4, A4]);
-  /** Opens a file and shows it, and gives its number of pages or the reason: name, code and message. */
+  /** Opens a file and shows it, and gives its number of pages or the reason. */
   const show = (page: Page, name: string, more = {}): Promise<any> =>
     page.evaluate(async ([name, more]) => {
       const w = window as any;
@@ -425,7 +582,7 @@ test.describe('hard files', () => {
         w.show(pdf, { spread: 'single' });
         return pdf.pageCount as number;
       } catch (e: any) {
-        return [e.name, e.code ?? e.status, e.message];
+        return [e.name, e.reason];
       }
     }, [name, more] as const);
   const words = (page: Page) => page.locator('.ff-page:not([inert]) .ff-text');
@@ -433,8 +590,8 @@ test.describe('hard files', () => {
 
   test('with a password: asks for it, says when it is wrong, and opens', async ({ page }) => {
     await open(page, { files: { 'locked.pdf': lockedPdf() } });
-    expect((await show(page, 'locked.pdf')).slice(0, 2)).toEqual(['PasswordException', 1]);
-    expect((await show(page, 'locked.pdf', { password: 'beans' })).slice(0, 2)).toEqual(['PasswordException', 2]);
+    expect(await show(page, 'locked.pdf')).toEqual(['PdfError', 'password-needed']);
+    expect(await show(page, 'locked.pdf', { password: 'beans' })).toEqual(['PdfError', 'password-wrong']);
     expect(await show(page, 'locked.pdf', { password: 'rice' })).toBe(1);
     await expect(words(page)).toHaveText('Secret');
   });
@@ -442,9 +599,7 @@ test.describe('hard files', () => {
   for (const [name, body] of [['empty', ''], ['cut in half', three.slice(0, three.length / 2)], ['a web page', '<!doctype html><p>Not found</p>'], ['without pages', emptyPdf()], ['with its first page lost', three.replace('4 0 R', '99 0 R')]] as const)
     test(`${name}: says that it is not valid`, async ({ page }) => {
       await open(page, { files: { 'bad.pdf': body } });
-      const [error, , message] = await show(page, 'bad.pdf');
-      expect(error).toBe('InvalidPDFException');
-      expect(message).toMatch(/PDF/);
+      expect(await show(page, 'bad.pdf')).toEqual(['PdfError', 'invalid-file']);
     });
 
   test('with a page lost, the ones before it can be read', async ({ page }) => {

@@ -44,7 +44,10 @@ export interface HotspotTap {
   preventDefault(): void;
 }
 
-/** What a plugin gets for every page of a book. May change before 1.0. */
+/**
+ * What a plugin gets for every page of a book.
+ * @experimental Only for the plugins of this package. It can change in any version.
+ */
 export interface PluginPage extends PageContext {
   page: BookPage;
   pageIndex: number;
@@ -52,11 +55,14 @@ export interface PluginPage extends PageContext {
   element: HTMLElement;
   /** Completes a path relative to the book. */
   resolve(url: string): string;
-  goTo(pageId: string): void;
+  goToId(pageId: string): void;
   tap(event: HotspotTap): void;
 }
 
-/** What a plugin gets for the whole viewer. May change before 1.0. */
+/**
+ * What a plugin gets for the whole viewer.
+ * @experimental Only for the plugins of this package. It can change in any version.
+ */
 export interface PluginHost {
   root: HTMLElement;
   stage: HTMLElement;
@@ -81,10 +87,15 @@ export interface PluginHost {
   failed(error: unknown, pageIndex: number): void;
 }
 
+/** What `zoom()` and `hotspots()` return, for the option `plugins`. */
 export interface FlipBookPlugin {
   name: string;
-  /** Runs once per viewer. What it returns is called when the pages change, turn or get another size. */
+  /**
+   * Runs once per viewer. What it returns is called when the pages change, turn or get another size.
+   * @experimental
+   */
   setup?(host: PluginHost): (turning: boolean) => void;
+  /** @experimental */
   renderPage?(page: PluginPage): void;
 }
 
@@ -100,7 +111,8 @@ export interface Labels {
   zoomOut: string;
 }
 
-export interface FlipBookOptions {
+/** Every option, none of them required. */
+export interface FlipBookBaseOptions {
   /** The parsed JSON of a book. Use this, or pageCount and renderPage. A bad book throws a BookError. */
   book?: Book;
   /** Address of that JSON: its images and links are relative to it. Default: the current page. Needed in pages without an address, such as HTML given to a WebView. */
@@ -141,17 +153,26 @@ export interface FlipBookOptions {
   onError?: (event: FlipBookError) => void;
 }
 
+/** What createFlipBook accepts: a `book`, or `pageCount` with `renderPage`. */
+export type FlipBookOptions = FlipBookBaseOptions & ({ book: Book } | Required<Pick<FlipBookBaseOptions, 'pageCount' | 'renderPage'>>);
+
+/** What update() accepts: all but what is only read at the start. */
+export type UpdateOptions = Omit<FlipBookBaseOptions, 'plugins' | 'initialPageIndex'>;
+
 export interface TurnOptions {
   animate?: boolean;
 }
 
-export interface FlipBook {
+/** What createFlipBook returns. */
+export interface FlipBookController {
+  /** The last page asked for or, after a gesture or a button, the first visible one. From 0. */
   readonly pageIndex: number;
+  /** One index, or two in a pair. */
   readonly visiblePages: number[];
   next(options?: TurnOptions): void;
   prev(options?: TurnOptions): void;
   goTo(pageIndex: number, options?: TurnOptions): void;
   /** Changes options and keeps the current page. */
-  update(options: Partial<FlipBookOptions>): void;
+  update(options: UpdateOptions): void;
   destroy(): void;
 }

@@ -36,7 +36,8 @@ export interface BookPage {
 }
 
 export interface Book {
-  format: number;
+  /** The version of the file. */
+  format: 1;
   title: string;
   lang?: string;
   direction?: 'ltr' | 'rtl';

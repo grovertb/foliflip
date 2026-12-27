@@ -52,7 +52,7 @@
     {
       "name": "foliflip/zoom",
       "path": "packages/web/dist/zoom.min.js",
-      "limit": "3.25 kB",
+      "limit": "3.35 kB",
       "gzip": true
     },
     {
@@ -64,13 +64,13 @@
     {
       "name": "@foliflip/pdf",
       "path": "packages/pdf/dist-test/pdf.min.js",
-      "limit": "3.1 kB",
+      "limit": "3.5 kB",
       "gzip": true
     },
     {
       "name": "@foliflip/react-native",
       "path": "packages/react-native/dist-test/react-native.min.js",
-      "limit": "9.5 kB",
+      "limit": "10 kB",
       "gzip": true
     },
     {

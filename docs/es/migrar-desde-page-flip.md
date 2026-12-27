@@ -53,5 +53,6 @@ const visor = createFlipBook(document.getElementById('libro')!, {
 | `loadFromImages()` | `book` | Un [libro](../books.md) en JSON, con rutas relativas o `https://` |
 | `flipNext()`, `flipPrev()`, `flip(n)` | `next()`, `prev()`, `goTo(n)` | |
 | `turnToPage(n)` | `goTo(n, { animate: false })` | |
+| Un enlace de una página a otra | `goTo` de `renderPage(i, elemento, { goTo })` | |
 
 **Quédate con page-flip** si necesitas tapas duras, tu propia duración o sombra, o navegadores anteriores a Chrome 102, Safari 15.5 o Firefox 112.

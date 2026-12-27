@@ -77,6 +77,7 @@ export function MyBook() {
 | Pages as children | `pageCount` and `renderPage` |
 | `React.forwardRef` in every page | Not needed |
 | `ref.current.pageFlip().flipNext()` | `ref.current?.next()` |
+| `ref.current.pageFlip().getCurrentPageIndex()` | `ref.current?.pageIndex`, and `visiblePages` for both of a pair |
 | `width`, `height` | `pageAspectRatio`, and a height in `style` or `className`: add 76 px for the buttons and the margin |
 | `onFlip`, with `e.data` | `onPageChange`, with `e.pageIndex` |
 | `onChangeState` | `onTurnStart` and `onTurnEnd` |
@@ -85,6 +86,7 @@ export function MyBook() {
 - `cover={false}` and `tapToTurn` keep the old behavior. Try without them.
 - react-pageflip gave each page the size of the sheet. Now your CSS does it: `.demoPage { box-sizing: border-box; height: 100% }`.
 - Do you have the pages as children already? `const pages = Children.toArray(children)` and `renderPage={(i) => pages[i]}`.
+- A page can turn to another one, as in an index: `renderPage={(i, { goTo }) => …}`.
 - Pages far from the open one are unmounted and lose their state. Keep an order or a form above `FlipBook`.
 - In Next.js the server sends every page, and they can be read without JavaScript.
 

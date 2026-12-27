@@ -1,7 +1,7 @@
 import { fold, spring } from '@foliflip/fold';
 import { parseBook, resolveUrl } from '@foliflip/fold/book';
 import { bookPages } from './book-page.ts';
-import type { FlipBook, FlipBookOptions, Labels, TurnOptions } from './types.ts';
+import type { FlipBookBaseOptions, FlipBookController, FlipBookOptions, Labels, TurnOptions } from './types.ts';
 
 const OMEGA = 12; // critically damped: 99 % of the way in 0.55 s
 const FOLLOW = 0.039; // seconds the paper takes to catch up with the finger
@@ -16,10 +16,10 @@ const LABELS: Omit<Labels, 'zoomIn' | 'zoomOut'> = {
   book: 'Book',
   previous: 'Previous page',
   next: 'Next page',
-  pages: (n, total) => (n.length > 1 ? `Pages ${n[0]} and ${n[1]} of ${total}` : `Page ${n[0] ?? 0} of ${total}`),
+  pages: (n, total) => (n.length > 1 ? `Pages ${n[0]} and ${n[1]} of ${total}` : `Page ${n[0]} of ${total}`),
 };
 
-type Options = FlipBookOptions & Required<Pick<FlipBookOptions, 'pageCount' | 'renderPage'>> & { base?: string };
+type Options = FlipBookBaseOptions & Required<Pick<FlipBookBaseOptions, 'pageCount' | 'renderPage'>> & { base?: string };
 
 // Changing any of these moves the pages, so a sheet in the air lands first.
 const LAYOUT = ['book', 'baseUrl', 'pageCount', 'renderPage', 'pageAspectRatio', 'spread', 'direction', 'cover'] as const;
@@ -75,7 +75,7 @@ interface Touch {
   moved: boolean;
 }
 
-export function createFlipBook(container: HTMLElement, options: FlipBookOptions): FlipBook {
+export function createFlipBook(container: HTMLElement, options: FlipBookOptions): FlipBookController {
   const doc = container.ownerDocument;
   const win = doc.defaultView!;
   const reducedQuery = win.matchMedia('(prefers-reduced-motion: reduce)');
@@ -85,7 +85,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
   const plugins = options.plugins ?? [];
   const fits = new Set<(width: number) => void>();
   /** What the app asked for, and what it means once the book is read. */
-  let asked = { ...options };
+  let asked: FlipBookBaseOptions = { ...options };
   let opts = read(asked);
   let W = 0;
   let H = 0;
@@ -159,7 +159,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
   const reduced = () => (opts.motion === 'reduced' || (opts.motion !== 'full' && reducedQuery.matches));
 
   /** Checks the options. A book becomes a pageCount and a renderPage. */
-  function read(o: FlipBookOptions, old?: Options): Options {
+  function read(o: FlipBookBaseOptions, old?: Options): Options {
     if (o.book) {
       const same = old?.book === o.book && old.baseUrl === o.baseUrl;
       const book = same ? o.book : parseBook(o.book);
@@ -184,7 +184,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
             fits.add(callback);
             until.addEventListener('abort', () => fits.delete(callback));
           },
-          goTo: (id) => goTo(book.pages.findIndex((p) => p.id === id)),
+          goToId: (id) => goTo(book.pages.findIndex((p) => p.id === id)),
           tap: (event) => opts.onHotspotTap?.(event),
           onError: failed,
         }),
@@ -323,7 +323,8 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
   }
 
   const text = <K extends keyof typeof LABELS>(key: K) => opts.labels?.[key] ?? LABELS[key];
-  const label = (list: number[]) => text('pages')(list.map((i) => i + 1), opts.pageCount);
+  // The app never gets an empty list to write a page number.
+  const label = (list: number[]) => (list[0] === undefined ? '' : text('pages')(list.map((i) => i + 1), opts.pageCount));
 
   /** Writes the page number, only if it changed: screen readers read it aloud. */
   function say() {

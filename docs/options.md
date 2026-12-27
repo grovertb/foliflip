@@ -42,11 +42,14 @@ An element with `data-no-turn` keeps the drag and the arrow keys for itself, suc
 
 ## Methods
 
+`createFlipBook` returns a `FlipBookController`:
+
 | | |
 |---|---|
 | `next()`, `prev()`, `goTo(pageIndex)` | They accept `{ animate: false }` |
-| `pageIndex`, `visiblePages` | |
-| `update(options)` | Changes options and keeps the page |
+| `pageIndex` | The page asked for or, after a gesture, the first visible one |
+| `visiblePages` | One index, or two in a pair |
+| `update(options)` | Changes options and keeps the page. All but `plugins` and `initialPageIndex`, that are only read at the start |
 | `destroy()` | |
 
 ## Events
@@ -61,8 +64,26 @@ An element with `data-no-turn` keeps the drag and the arrow keys for itself, suc
 
 ## Styles
 
+These variables are public. Set them on the container or above it:
+
 | Variable | |
 |---|---|
 | `--ff-paper` | Color of the sheet |
 | `--ff-ink` | Color of its text |
 | `--ff-focus` | Ring of the focused element |
+
+And these classes, for your own colors, borders and fonts:
+
+| Class | |
+|---|---|
+| `.foliflip` | The whole viewer |
+| `.ff-controls` | The bar |
+| `.ff-button` | Its buttons |
+| `.ff-status` | The page number |
+| `.ff-hotspot` | The places to tap, also the links of a PDF |
+
+Every other class, variable and element is internal, and can change in any version.
+
+## Your own plugins
+
+Not yet. `zoom()` and `hotspots()` are the only supported plugins. The types `PluginHost` and `PluginPage`, that they use inside, are experimental and can change in any version, without a notice.

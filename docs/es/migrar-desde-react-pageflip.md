@@ -48,7 +48,8 @@ export function MiLibro() {
 - Suma 76 px al alto que tenías, por los botones y el margen.
 - react-pageflip daba a cada página el tamaño de la hoja. Ahora lo hace tu CSS, con `box-sizing: border-box; height: 100%`.
 - Las páginas ya no necesitan `React.forwardRef`.
-- `ref.current.pageFlip().flipNext()` pasa a `ref.current?.next()`.
+- `ref.current.pageFlip().flipNext()` pasa a `ref.current?.next()`, y `getCurrentPageIndex()` a `ref.current?.pageIndex`. `visiblePages` da las dos de un par.
+- Una página puede llevar a otra, como en un índice: `renderPage={(i, { goTo }) => …}`.
 - Si ya tienes las páginas como hijos: `const paginas = Children.toArray(children)` y `renderPage={(i) => paginas[i]}`.
 - Las páginas lejanas se desmontan y pierden su estado. Guarda un pedido o un formulario por encima de `FlipBook`.
 

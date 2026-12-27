@@ -31,7 +31,7 @@ async function open(file) {
   say(fill(t.opening, { x: file.name }));
   try {
     const [pdfjs, { openPdf }] = await Promise.all([import('./pdfjs/pdf.min.mjs'), import('./lib/pdf.min.js')]);
-    const next = await openPdf(file, { pdfjs, workerSrc: '/pdfjs/pdf.worker.min.mjs', rendererSrc: '/pdfjs/pdf.renderer.min.mjs', assetsUrl: '/pdfjs/', signal: mine.signal });
+    const next = await openPdf(file, { pdfjs, workerSrc: '/pdfjs/pdf.worker.min.mjs', rendererSrc: '/pdfjs/pdf.renderer.min.mjs', assetsUrl: '/pdfjs/', linkTarget: '_blank', signal: mine.signal });
     if (mine.signal.aborted) return void next.close();
     viewer?.destroy();
     pdf?.close();
@@ -42,7 +42,7 @@ async function open(file) {
   } catch (error) {
     if (mine.signal.aborted) return;
     console.error(error);
-    say(error.name === 'PasswordException' ? t.password : /too old/.test(error.message) ? t.old : t.bad);
+    say(/^password/.test(error.reason) ? t.password : error.reason === 'old-browser' ? t.old : t.bad);
   }
 }
 $('#file').onchange = (e) => {

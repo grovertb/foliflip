@@ -496,6 +496,28 @@ test.describe('life cycle', () => {
     expect((await state(page)).visible).toEqual([1, 2]);
   });
 
+  test('without pages it writes no number, and never asks the app for one', async ({ page }) => {
+    await open(page);
+    const seen = await page.evaluate(() => {
+      const box = document.body.appendChild(document.createElement('div'));
+      box.style.cssText = 'width:900px;height:600px';
+      const asked: number[][] = [];
+      const pages = (n: number[], total: number) => (asked.push(n), `Página ${n[0]} de ${total}`);
+      const viewer = (window as any).example.createFlipBook(box, { pageCount: 0, renderPage: () => {}, labels: { pages } });
+      const status = box.querySelector('.ff-status')!;
+      const seen = [status.textContent];
+      viewer.update({ labels: { pages, next: 'Siguiente' } });
+      viewer.update({ pageCount: 2 });
+      seen.push(status.textContent);
+      viewer.update({ pageCount: 0 });
+      seen.push(status.textContent);
+      viewer.destroy();
+      box.remove();
+      return { seen, empty: asked.filter((n) => !n.length).length };
+    });
+    expect(seen).toEqual({ seen: ['', 'Página 1 de 2', ''], empty: 0 });
+  });
+
   test('update keeps the page; a failed page reports it and spares the rest', async ({ page }) => {
     await open(page, '?page=7');
     const result = await page.evaluate(async () => {

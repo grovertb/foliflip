@@ -71,7 +71,7 @@ The book can also say `"cover": false`, for a first page that is not alone, and 
 
 `x`, `y`, `w` and `h` go from 0 to 1, from the top left corner of the page.
 
-- With an `href`, it is a link. `#drills` goes to that page of the book.
+- With an `href`, it is a link. `#drills` goes to that page of the book. The others open in the same tab, or in a new one with `hotspots({ target: '_blank' })`.
 - With only `data`, it is a button. What to do is up to `onHotspotTap`.
 - With both, call `event.preventDefault()` to stop the link.
 

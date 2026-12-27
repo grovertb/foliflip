@@ -68,14 +68,21 @@ import { hotspots } from 'foliflip/hotspots';
 import { zoom } from 'foliflip/zoom';
 import 'foliflip/style.css';
 import { fold } from '@foliflip/fold';
-import { openPdf } from '@foliflip/pdf';
-import { FlipBook } from '@foliflip/react';
+import { openPdf, PdfError } from '@foliflip/pdf';
+import { BookError, FlipBook, parseBook as parse, type FlipBookController } from '@foliflip/react';
 
 export const book: Book = parseBook({});
 export const viewer = createFlipBook(document.body, { book, plugins: [zoom(), hotspots()] });
 export const pdf = openPdf('a.pdf', { workerSrc: '', assetsUrl: '' });
 export const x: number = fold(1, 1, 1, 0, 0, 1).t;
+export const reason = (e: unknown) => (e instanceof PdfError ? e.reason : e instanceof BookError ? e.path : '');
+export const seen = (c: FlipBookController) => [c.visiblePages, parse({}).format === 1];
+// @ts-expect-error it needs a book, or pageCount and renderPage
+createFlipBook(document.body, { pageCount: 2 });
+// @ts-expect-error they are only read at the start
+viewer.update({ plugins: [] });
 export const page = <FlipBook book={book} />;
+export const linked = <FlipBook pageCount={2} renderPage={(i, { goTo }) => <button onClick={() => goTo(1)}>{i}</button>} />;
 `,
   );
   for (const resolution of ['bundler', 'nodenext'])

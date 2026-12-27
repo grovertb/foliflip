@@ -5,7 +5,7 @@ interface Host {
   plugins: FlipBookPlugin[];
   /** Calls back with the width of the sheet, now and when it changes. */
   onWidth: (callback: (width: number) => void, signal: AbortSignal) => void;
-  goTo: (pageId: string) => void;
+  goToId: (pageId: string) => void;
   tap: (event: HotspotTap) => void;
   /** For problems after the page was ready. */
   onError: (error: unknown, pageIndex: number) => void;
@@ -89,7 +89,7 @@ export function bookPages(book: Book, base: string, host: Host) {
       box.append(text);
     }
     for (const plugin of host.plugins)
-      plugin.renderPage?.({ page, pageIndex, element: box, signal, resolve: (url) => resolveUrl(url, base), goTo: host.goTo, tap: host.tap });
+      plugin.renderPage?.({ page, pageIndex, element: box, signal, resolve: (url) => resolveUrl(url, base), goToId: host.goToId, tap: host.tap });
     return ready;
   };
 }

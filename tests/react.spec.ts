@@ -159,6 +159,16 @@ test('next() before hydration ends turns a whole pair, and the app is told', asy
   expect(errors).toEqual([]);
 });
 
+test('a page turns to another one with goTo, and the ref says what is open', async ({ page }) => {
+  const errors = await open(page, 'Links', { server: true });
+  await expect(page.locator('.foliflip')).toHaveCount(1);
+  await page.getByRole('button', { name: 'To page 4' }).click();
+  await expect(page.locator('.ff-status')).toHaveText('Pages 4 and 5 of 8');
+  await page.getByRole('button', { name: 'What is open' }).click();
+  await expect(page.locator('#open')).toHaveText('3: 3,4');
+  expect(errors).toEqual([]);
+});
+
 test('takes pages drawn by others, such as a PDF, and changes them', async ({ page }) => {
   const errors = await open(page, 'Source');
   await expect(page.locator('.foliflip')).toHaveCount(0);
@@ -193,7 +203,7 @@ test.describe('a PDF', () => {
         const build = '/pdf/legacy/build/';
         const { openPdf } = await import('/pdf/pdf.js' as string);
         const pdfjs = await import(`${build}pdf.min.mjs`);
-        return openPdf(`/pdf/${name}`, { pdfjs, signal, workerSrc: `${build}pdf.worker.min.mjs`, rendererSrc: `${build}pdf.renderer.min.mjs`, assetsUrl: '/pdf/' });
+        return openPdf(`/pdf/${name}`, { pdfjs, signal, linkTarget: '_blank', workerSrc: `${build}pdf.worker.min.mjs`, rendererSrc: `${build}pdf.renderer.min.mjs`, assetsUrl: '/pdf/' });
       };
     });
     return open(page, 'Pdf');

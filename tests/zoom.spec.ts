@@ -72,6 +72,11 @@ const rest = async (page: Page) => {
     return w.same > 6;
   });
 };
+/** The same as in viewer.spec.ts: time only passes with page.clock.runFor(). */
+const stopClock = async (page: Page) => {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(60_000);
+};
 type P = [number, number];
 async function touch(page: Page) {
   test.skip(test.info().project.name !== 'chromium', 'Only Chromium lets a test touch the screen');
@@ -282,6 +287,94 @@ test('on its way back to normal size, nothing stops it halfway', async ({ page }
   await expect.poll(async () => (await view(page)).index).toBe(1);
   await rest(page);
   expect((await view(page)).scale).toBe(1);
+});
+
+test.describe('something new while it is getting there', () => {
+  const start = async (page: Page, options = '{}') => {
+    await open(page, { viewport: WIDE, options });
+    await page.locator('.foliflip').focus();
+    await stopClock(page);
+  };
+  const press = (page: Page, name: string) => page.getByRole('button', { name }).evaluate((el) => (el as HTMLElement).click());
+  const wheel = (page: Page, init: { deltaY: number; ctrlKey?: boolean }) =>
+    page.locator('.ff-stage').evaluate((el, init) => el.dispatchEvent(new WheelEvent('wheel', { clientX: 600, clientY: 300, bubbles: true, cancelable: true, ...init })), init);
+
+  for (const before of [0, 32, 100])
+    test(`the wheel moves the page and the zoom goes on, after ${before} ms`, async ({ page }) => {
+      await start(page);
+      await press(page, 'Zoom in');
+      await page.clock.runFor(600);
+      const alone = await view(page);
+      await page.keyboard.press('Escape');
+      await page.clock.runFor(600);
+
+      await press(page, 'Zoom in');
+      if (before) await page.clock.runFor(before);
+      // One in each frame, as a trackpad does.
+      for (let i = 0; i < 5; i++) {
+        await wheel(page, { deltaY: 10 });
+        await page.clock.runFor(16);
+      }
+      await page.clock.runFor(600);
+      const v = await view(page);
+      expect(v.scale).toBeCloseTo(2.5, 2);
+      expect(v.y).toBeCloseTo(alone.y - 50, 0);
+    });
+
+  test('Ctrl and the wheel begin from the size it was going to', async ({ page }) => {
+    await start(page);
+    await press(page, 'Zoom in');
+    await page.clock.runFor(32);
+    await wheel(page, { deltaY: -25, ctrlKey: true });
+    await page.clock.runFor(600);
+    expect((await view(page)).scale).toBeCloseTo(2.5 * Math.exp(0.25), 2);
+    await wheel(page, { deltaY: 25, ctrlKey: true });
+    await page.clock.runFor(600);
+    expect((await view(page)).scale).toBeCloseTo(2.5, 2);
+  });
+
+  test('Escape and the button bring it back, also before the first frame', async ({ page }) => {
+    await start(page);
+    const before = await view(page);
+    for (const back of [() => page.keyboard.press('Escape'), () => press(page, 'Zoom out')])
+      for (const ms of [0, 32]) {
+        await press(page, 'Zoom in');
+        if (ms) await page.clock.runFor(ms);
+        await back();
+        await page.clock.runFor(600);
+        expect(await view(page)).toEqual(before);
+      }
+  });
+
+  test('twice in a row counts twice, with + and with the buttons', async ({ page }) => {
+    await start(page);
+    for (const [act, scale] of [
+      [() => page.keyboard.press('+'), 2.25],
+      [() => page.keyboard.press('-'), 1],
+      [() => press(page, 'Zoom in'), 4],
+      [() => press(page, 'Zoom out'), 1],
+    ] as const) {
+      await act();
+      await act();
+      await page.clock.runFor(600);
+      expect((await view(page)).scale).toBeCloseTo(scale, 5);
+    }
+  });
+});
+
+test('a limit that makes no sense is refused', async ({ page }) => {
+  await open(page);
+  const names = await page.evaluate(async () => {
+    const { zoom } = await import('/dist/zoom.min.js' as string);
+    return [0.5, NaN, Infinity, 1].map((max) => {
+      try {
+        return zoom({ max }).name;
+      } catch (e: any) {
+        return e.name;
+      }
+    });
+  });
+  expect(names).toEqual(['RangeError', 'RangeError', 'RangeError', 'zoom']);
 });
 
 test('turning the page from the app zooms out, and a resize keeps it in place', async ({ page }) => {
@@ -509,11 +602,6 @@ test('turning the phone keeps the place, and an update keeps a zoom made during 
 });
 
 test.describe('what gets the focus while it moves', () => {
-  /** The same as in viewer.spec.ts: time only passes with page.clock.runFor(). */
-  const stopClock = async (page: Page) => {
-    await page.clock.install({ time: 0 });
-    await page.clock.pauseAt(60_000);
-  };
   const corners = [
     { id: 'a', x: 0, y: 0, w: 0.2, h: 0.1, label: 'First', data: {} },
     { id: 'b', x: 0.8, y: 0.9, w: 0.2, h: 0.1, label: 'Last', data: {} },
