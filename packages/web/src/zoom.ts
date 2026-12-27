@@ -126,6 +126,11 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
         return [scale, cx - ((cx - x) / s) * scale, cy - ((cy - y) / s) * scale];
       }
       const to = (scale: number, at = middle()) => glide(...around(at, between(scale, 1, max)));
+      /** Moves what is under a point, and still gets to the scale it was going to. */
+      const shove = (at: XY, dx: number, dy: number) => {
+        const [scale, tx, ty] = around(at, goal[0]);
+        glide(scale, tx + dx, ty + dy);
+      };
 
       /** Loads the sharpest version of the page in the middle, only that one. */
       function sharpen() {
@@ -326,7 +331,7 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
         if (e.key === '+' || e.key === '=') to(s * 1.5, at);
         else if (e.key === '-') to(s / 1.5, at);
         else if (s > 1 && e.key === 'Escape') to(1);
-        else if (goal[0] > 1 && (dx || dy)) glide(s, x + dx * stage.clientWidth, y + dy * stage.clientHeight);
+        else if (goal[0] > 1 && (dx || dy)) shove(middle(), dx * stage.clientWidth, dy * stage.clientHeight);
         else return;
         e.preventDefault();
         e.stopPropagation();
@@ -335,9 +340,9 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
       book.addEventListener('focusin', (e) => {
         const el = e.target as Element;
         if (goal[0] === 1 || !el.matches(':focus-visible')) return;
-        const [ax, ay] = center(el);
+        const at = center(el);
         const [cx, cy] = middle();
-        glide(s, x + cx - ax, y + cy - ay);
+        shove(at, cx - at[0], cy - at[1]);
       }, { signal });
       signal.addEventListener('abort', () => {
         stop();
