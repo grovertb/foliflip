@@ -4,7 +4,7 @@
 
 Un componente nativo, no una página web dentro de la app. El giro corre en el hilo de la interfaz, con Reanimated 4. Si tu app no puede usarlo, hay [una receta con un WebView](recetas.md#un-webview-en-react-native).
 
-> Versión inicial, todavía no está en npm. Probada en un teléfono Android de 120 Hz, pero todavía no en un iPhone ni con un lector de pantalla.
+> Versión inicial, todavía no está en npm. Probada en dos teléfonos Android, a 60 y 120 Hz, pero todavía no en un iPhone ni con un lector de pantalla.
 
 ## Instalar
 
@@ -109,6 +109,7 @@ export function Catalogo() {
 - `baseUrl` tiene que ser una dirección completa si las imágenes del libro son relativas.
 - `parseBook` lanza un `BookError` si el archivo tiene un error, y su `path` dice dónde. `FlipBook` también revisa el libro, y falla al dibujarse.
 - `onError` dice qué imagen falló. Sin él, los errores van a la consola.
+- Hasta que llega una imagen, la página muestra su número. Si falla la buena, la página tiene un botón para reintentar, y también lo hace sola cuando el lector llega a ella.
 
 ### Imágenes dentro de la app
 
@@ -166,7 +167,7 @@ Vienen incluidas: no hay que sumar un plugin. `onHotspotTap` recibe todos los to
 
 ## Dos páginas y de derecha a izquierda
 
-Con `spread="auto"` muestra dos páginas desde unos 750 puntos de ancho, si caben: una tableta, o algunos teléfonos en horizontal. `"single"` y `"double"` lo fijan. La primera página va sola, como portada; `cover={false}` la junta con la segunda.
+Con `spread="auto"` muestra dos páginas desde unos 725 puntos de ancho, si caben: una tableta, o algunos teléfonos en horizontal. `"single"` y `"double"` lo fijan. La primera página va sola, como portada; `cover={false}` la junta con la segunda.
 
 ```tsx
 import { FlipBook } from '@foliflip/react-native';
@@ -189,7 +190,8 @@ Pellizco, doble toque y dos botones, hasta 4 veces. Mientras está ampliado, un 
 
 ## Accesibilidad
 
-- Un lector de pantalla encuentra las páginas abiertas, con su `alt`, su `text` y sus zonas. Las demás están ocultas.
+- Un lector de pantalla encuentra las páginas abiertas, cada una con su nombre, "Page 3 of 40", su `alt`, su `text` y sus zonas. Las demás están ocultas.
+- Con `spread="auto"`, muestra una sola página mientras VoiceOver o TalkBack está activo: con dos lado a lado, el teléfono decide cuál se lee primero. Si fijas `"double"`, prueba ese orden en un teléfono.
 - El número de página se ajusta: desliza arriba o abajo sobre él para pasar la hoja. El nuevo número se anuncia.
 - Con movimiento reducido, el giro es un fundido corto y el zoom no se desliza. La hoja sigue al dedo igual.
 - Lo que hay en `renderPage` es tuyo: ponles nombre a sus botones.
@@ -205,6 +207,7 @@ const textos: Partial<Labels> = {
   next: 'Página siguiente',
   zoomIn: 'Acercar',
   zoomOut: 'Alejar',
+  retry: 'Reintentar',
   pages: (n, total) => (n.length > 1 ? `Páginas ${n[0]} y ${n[1]} de ${total}` : `Página ${n[0]} de ${total}`),
 };
 
@@ -225,9 +228,9 @@ Da un `book`, o `pageCount` con `renderPage`.
 |---|---|---|
 | `book` | | El JSON de un [libro](../books.md), ya leído |
 | `baseUrl` | | Dirección de ese JSON. Sus imágenes y enlaces son relativos a ella |
-| `renderImage(imagen)` | `Image` | Recibe `source`, `style` y `onError`. Pasa los tres |
+| `renderImage(imagen)` | `Image` | Recibe `source`, `style`, `onLoad` y `onError`. Pasa los cuatro |
 | `pageCount` | | |
-| `renderPage(pageIndex)` | | Lo que muestra una página |
+| `renderPage(pageIndex, { goTo })` | | Lo que muestra una página. `goTo` es para sus enlaces a otras páginas |
 | `pageAspectRatio` | `0.7071` | Ancho entre alto. Un libro usa el de su primera página |
 | `initialPageIndex` | `0` | Solo se lee al empezar |
 | `spread` | `'auto'` | `'auto'`, `'single'` o `'double'` |
@@ -238,7 +241,7 @@ Da un `book`, o `pageCount` con `renderPage`.
 | `tapToTurn` | `false` | Un toque pasa la página |
 | `motion` | `'auto'` | `'auto'` sigue al teléfono; `'full'` o `'reduced'` |
 | `controls` | `true` | Botones y número de página |
-| `labels` | En inglés | `book`, `previous`, `next`, `zoomIn`, `zoomOut` y `pages` |
+| `labels` | En inglés | `book`, `previous`, `next`, `zoomIn`, `zoomOut`, `retry` y `pages` |
 | `style` | | Necesita un alto |
 
 | Evento | Recibe |
@@ -249,12 +252,14 @@ Da un `book`, o `pageCount` con `renderPage`.
 | `onHotspotTap` | `hotspot`, `pageIndex`, `href` |
 | `onError` | `error`, `pageIndex` |
 
-Un `ref` da un `FlipBookController`: `pageIndex`, `next()`, `prev()` y `goTo(pageIndex)`. Los tres métodos aceptan `{ animate: false }`. En el código las páginas empiezan en 0; en los textos, en 1.
+Un `ref` da un `FlipBookController`: `pageIndex`, `visiblePages`, `next()`, `prev()` y `goTo(pageIndex)`. Los tres métodos aceptan `{ animate: false }`. En el código las páginas empiezan en 0; en los textos, en 1.
 
 ## Lo que tiene la versión web y esta no
 
 - Archivos PDF.
 - La esquina que se levanta para invitar a pasar la hoja.
 - `renderZoom`, `plugins` y `update()`. Aquí cambias los props.
+- `preventDefault()` en `onHotspotTap`: ningún enlace se abre solo, y uno a `#pagina` siempre pasa la hoja.
+- Las flechas y las demás teclas de un teclado.
 - `data-no-turn`: un control deslizante o un mapa dentro de una página puede perder el dedo ante la hoja.
 - Una pantalla que se desplaza con el dedo sobre el libro: dentro de un `ScrollView` vertical, los movimientos verticales sobre él no la desplazan.

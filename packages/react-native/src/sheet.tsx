@@ -11,6 +11,8 @@ interface SheetProps {
   layout: Layout;
   turn: Turn;
   current: boolean;
+  /** "Page 3 of 40". */
+  name: string;
   children: ReactNode;
 }
 
@@ -19,7 +21,7 @@ interface SheetProps {
  * is hidden. The page undoes the rotation, so a single rectangular clip cuts it. It
  * never changes parent, so what the page holds stays alive.
  */
-export function Sheet({ index, layout, turn, current, children }: SheetProps) {
+export function Sheet({ index, layout, turn, current, name, children }: SheetProps) {
   const { W, H } = layout;
   const right = isRight(layout, index);
 
@@ -48,6 +50,8 @@ export function Sheet({ index, layout, turn, current, children }: SheetProps) {
       accessibilityElementsHidden={!current}
       importantForAccessibility={current ? 'auto' : 'no-hide-descendants'}>
       <Animated.View style={[styles.box, styles.paper, { width: W, height: H }, page]}>
+        {/* Screen readers cannot name a group in every phone, so the page begins with its name. */}
+        <View accessible accessibilityLabel={name} pointerEvents="none" style={StyleSheet.absoluteFill} />
         {children}
         <View pointerEvents="none" style={[styles.spine, { left: right ? 0 : W * 0.93, width: W * 0.07 }, right ? shades.right : shades.left]} />
         <Animated.View pointerEvents="none" style={[styles.box, strip(layout), shades.under, under]} />

@@ -9,7 +9,7 @@ describe('pageSize', () => {
   it('keeps the proportion of the page', () => expect(pageSize(348, 2000, 0.5, 'auto')).toEqual({ W: 300, H: 600, double: false }));
   it('opens two pages only when they fit', () => {
     expect(pageSize(1200, 800, 0.7, 'auto').double).toBe(true);
-    expect(pageSize(700, 500, 0.7, 'auto').double).toBe(false);
+    expect([723, 724].map((width) => pageSize(width, 500, 0.7, 'auto').double)).toEqual([false, true]); // as on the web
     expect(pageSize(900, 1200, 0.7, 'auto').double).toBe(false); // a tablet held upright
     expect(pageSize(1200, 800, 0.7, 'single').double).toBe(false);
     expect(pageSize(348, 700, 0.5, 'double')).toEqual({ W: 150, H: 300, double: true });

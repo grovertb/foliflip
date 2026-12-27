@@ -4,7 +4,7 @@
 
 A native component, not a web view. The turn runs on the UI thread with Reanimated 4. If your app cannot use it, there is [a recipe with a WebView](recipes.md#a-webview-in-react-native).
 
-> Early version, not on npm yet. Tried on a 120 Hz Android phone, but not yet on an iPhone or with a screen reader.
+> Early version, not on npm yet. Tried on two Android phones, at 60 and 120 Hz, but not yet on an iPhone or with a screen reader.
 
 ## Install
 
@@ -109,6 +109,7 @@ export function Catalogue() {
 - `baseUrl` has to be a complete address if the images of the book are relative.
 - `parseBook` throws a `BookError` if the file has a mistake, and its `path` says where. `FlipBook` also checks the book, and throws while it renders.
 - `onError` tells which image failed. Without it, errors go to the console.
+- Until an image arrives, the page shows its number. If the good one fails, the page has a button to try again, and it also tries when the reader gets to it.
 
 ### Images inside the app
 
@@ -166,7 +167,7 @@ They are included: there is no plugin to add. `onHotspotTap` gets every tap.
 
 ## Two pages and right to left
 
-With `spread="auto"` it shows two pages from about 750 points wide, when they fit: a tablet, or some phones on their side. `"single"` and `"double"` fix it. The first page stands alone, as a cover; `cover={false}` pairs it with the second.
+With `spread="auto"` it shows two pages from about 725 points wide, when they fit: a tablet, or some phones on their side. `"single"` and `"double"` fix it. The first page stands alone, as a cover; `cover={false}` pairs it with the second.
 
 ```tsx
 import { FlipBook } from '@foliflip/react-native';
@@ -189,7 +190,8 @@ Pinch, double tap and two buttons, up to 4 times. While enlarged, one finger mov
 
 ## Accessibility
 
-- A screen reader finds the open pages, with their `alt`, `text` and hotspots. The others are hidden.
+- A screen reader finds the open pages, each with its name, "Page 3 of 40", its `alt`, its `text` and its hotspots. The others are hidden.
+- With `spread="auto"`, it shows one page while VoiceOver or TalkBack is on: of two side by side, the phone decides which one is read first. If you fix `"double"`, try that order on a phone.
 - The page number is adjustable: swipe up or down on it to turn. The new number is announced.
 - With reduced motion, a turn is a short fade and the zoom does not glide. The sheet still follows the finger.
 - What is in `renderPage` is yours: give its buttons a name.
@@ -205,6 +207,7 @@ const labels: Partial<Labels> = {
   next: 'Página siguiente',
   zoomIn: 'Acercar',
   zoomOut: 'Alejar',
+  retry: 'Reintentar',
   pages: (n, total) => (n.length > 1 ? `Páginas ${n[0]} y ${n[1]} de ${total}` : `Página ${n[0]} de ${total}`),
 };
 
@@ -225,9 +228,9 @@ Give a `book`, or `pageCount` with `renderPage`.
 |---|---|---|
 | `book` | | The parsed JSON of a [book](books.md) |
 | `baseUrl` | | Address of that JSON. Its images and links are relative to it |
-| `renderImage(image)` | `Image` | Gets `source`, `style` and `onError`. Pass the three |
+| `renderImage(image)` | `Image` | Gets `source`, `style`, `onLoad` and `onError`. Pass the four |
 | `pageCount` | | |
-| `renderPage(pageIndex)` | | What a page shows |
+| `renderPage(pageIndex, { goTo })` | | What a page shows. `goTo` is for its links to other pages |
 | `pageAspectRatio` | `0.7071` | Width divided by height. A book uses the one of its first page |
 | `initialPageIndex` | `0` | Only read at the start |
 | `spread` | `'auto'` | `'auto'`, `'single'` or `'double'` |
@@ -238,7 +241,7 @@ Give a `book`, or `pageCount` with `renderPage`.
 | `tapToTurn` | `false` | A tap turns the page |
 | `motion` | `'auto'` | `'auto'` follows the phone; `'full'` or `'reduced'` |
 | `controls` | `true` | Buttons and page number |
-| `labels` | English | `book`, `previous`, `next`, `zoomIn`, `zoomOut` and `pages` |
+| `labels` | English | `book`, `previous`, `next`, `zoomIn`, `zoomOut`, `retry` and `pages` |
 | `style` | | It needs a height |
 
 | Event | Gets |
@@ -249,12 +252,14 @@ Give a `book`, or `pageCount` with `renderPage`.
 | `onHotspotTap` | `hotspot`, `pageIndex`, `href` |
 | `onError` | `error`, `pageIndex` |
 
-A `ref` gives a `FlipBookController`: `pageIndex`, `next()`, `prev()` and `goTo(pageIndex)`. The three methods accept `{ animate: false }`. Page numbers start at 0 in the code, and at 1 in the labels.
+A `ref` gives a `FlipBookController`: `pageIndex`, `visiblePages`, `next()`, `prev()` and `goTo(pageIndex)`. The three methods accept `{ animate: false }`. Page numbers start at 0 in the code, and at 1 in the labels.
 
 ## What the web version has and this one does not
 
 - PDF files.
 - The corner that lifts to invite to turn.
 - `renderZoom`, `plugins` and `update()`. Here you change the props.
+- `preventDefault()` in `onHotspotTap`: a link is never opened for you, and one to `#page` always turns.
+- The arrows and the other keys of a keyboard.
 - `data-no-turn`: a slider or a map inside a page may lose the finger to the sheet.
 - A page that scrolls with the finger on the book: inside a vertical `ScrollView`, vertical moves over it do not scroll.

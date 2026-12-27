@@ -39,6 +39,8 @@ export interface Labels {
   next: string;
   zoomIn: string;
   zoomOut: string;
+  /** Button over a page whose image did not arrive. */
+  retry: string;
   /** Page numbers start at 1. Gets one number, or two when a pair is visible. */
   pages: (numbers: number[], total: number) => string;
 }
@@ -47,6 +49,9 @@ export interface Labels {
 export interface PageImage {
   source: { uri: string };
   style: ImageStyle;
+  /** Takes away the page number that shows while the image arrives. */
+  onLoad: () => void;
+  /** Shows the button to try again. */
   onError: () => void;
 }
 
@@ -58,6 +63,8 @@ export interface TurnOptions {
 export interface FlipBookController {
   /** Last page asked for, from 0. */
   readonly pageIndex: number;
+  /** One index, or two in a pair. */
+  readonly visiblePages: number[];
   next(options?: TurnOptions): void;
   prev(options?: TurnOptions): void;
   goTo(pageIndex: number, options?: TurnOptions): void;
@@ -69,13 +76,13 @@ export interface FlipBookProps {
   /** Address of that JSON: its images and links are relative to it. */
   baseUrl?: string;
   pageCount?: number;
-  /** Content of a page. Pages far from the open one are unmounted and lose their state. */
-  renderPage?: (pageIndex: number) => ReactNode;
+  /** Content of a page. Pages far from the open one are unmounted and lose their state. `goTo` is for the links to other pages. */
+  renderPage?: (pageIndex: number, context: Pick<FlipBookController, 'goTo'>) => ReactNode;
   /** Width divided by height. Default: 0.7071, an A4 sheet. A book uses the one of its first page. */
   pageAspectRatio?: number;
   /** Starts at 0. Only read when the viewer is created. */
   initialPageIndex?: number;
-  /** Default: "auto", two pages from about 750 points wide when they fit. */
+  /** Default: "auto", two pages from about 725 points wide when they fit, or one while a screen reader is on. */
   spread?: 'auto' | 'single' | 'double';
   /** Reading direction. Default: the one of the book, or "ltr". */
   direction?: 'ltr' | 'rtl';
