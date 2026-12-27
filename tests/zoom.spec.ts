@@ -507,3 +507,114 @@ test('turning the phone keeps the place, and an update keeps a zoom made during 
   await page.waitForTimeout(400);
   expect((await view(page)).scale).toBeCloseTo(2.5, 2);
 });
+
+test.describe('what gets the focus while it moves', () => {
+  /** The same as in viewer.spec.ts: time only passes with page.clock.runFor(). */
+  const stopClock = async (page: Page) => {
+    await page.clock.install({ time: 0 });
+    await page.clock.pauseAt(60_000);
+  };
+  const corners = [
+    { id: 'a', x: 0, y: 0, w: 0.2, h: 0.1, label: 'First', data: {} },
+    { id: 'b', x: 0.8, y: 0.9, w: 0.2, h: 0.1, label: 'Last', data: {} },
+  ];
+  const start = async (page: Page, options = '{}') => {
+    await open(page, { viewport: WIDE, book: makeBook(6, corners), options });
+    await expect(page.locator('.ff-page:not([inert]) .ff-hotspot').first()).toBeVisible();
+    await page.locator('.foliflip').focus();
+    await stopClock(page);
+  };
+  /** In the page that can be used. */
+  const spot = (page: Page, name: string) => page.locator('.ff-page:not([inert])').getByRole('button', { name });
+
+  for (const [when, before] of [['before it moves', 0], ['when it has just begun', 32], ['halfway', 100]] as const)
+    for (const [key, name] of [['Tab', 'First'], ['Shift+Tab', 'Last']] as const)
+      test(`${key} ${when} does not stop the zoom, and shows what it finds`, async ({ page }) => {
+        await start(page);
+        // Backwards, from the first button of the bar.
+        if (key === 'Shift+Tab') await page.getByRole('button', { name: 'Zoom out' }).focus();
+        await page.getByRole('button', { name: 'Zoom in' }).evaluate((el) => (el as HTMLElement).click());
+        if (before) await page.clock.runFor(before);
+        await page.keyboard.press(key);
+        await expect(spot(page, name)).toBeFocused();
+        await page.clock.runFor(600);
+        expect((await view(page)).scale).toBeCloseTo(2.5, 2);
+        await expect(spot(page, name)).toBeInViewport({ ratio: 0.99 });
+      });
+
+  test('several in a row end in the last one', async ({ page }) => {
+    await start(page);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('+');
+    await page.keyboard.press('+');
+    await page.clock.runFor(48);
+    await page.keyboard.press('Tab');
+    await page.clock.runFor(48);
+    await page.keyboard.press('Shift+Tab');
+    await page.clock.runFor(48);
+    await page.keyboard.press('Tab');
+    await expect(spot(page, 'Last')).toBeFocused();
+    await page.clock.runFor(600);
+    expect((await view(page)).scale).toBeGreaterThan(1.4);
+    await expect(spot(page, 'Last')).toBeInViewport({ ratio: 0.99 });
+  });
+
+  test('an arrow does not stop the zoom either', async ({ page }) => {
+    await start(page);
+    await page.getByRole('button', { name: 'Zoom in' }).evaluate((el) => (el as HTMLElement).click());
+    await page.clock.runFor(32);
+    await page.keyboard.press('ArrowDown');
+    await page.clock.runFor(600);
+    const v = await view(page);
+    expect(v.scale).toBeCloseTo(2.5, 2);
+    expect(v.index).toBe(0);
+  });
+
+  for (const [key, name] of [['Tab', 'First'], ['Shift+Tab', 'Last']] as const)
+    test(`${key} on the way back lets it get there`, async ({ page }) => {
+      await start(page);
+      const before = await view(page);
+      await page.getByRole('button', { name: 'Zoom in' }).evaluate((el) => (el as HTMLElement).click());
+      await page.clock.runFor(600);
+      await page.keyboard.press('Escape');
+      await page.clock.runFor(32);
+      if (key === 'Shift+Tab') await page.getByRole('button', { name: 'Zoom out' }).focus();
+      await page.keyboard.press(key);
+      await expect(spot(page, name)).toBeFocused();
+      await page.clock.runFor(600);
+      expect(await view(page)).toEqual(before);
+    });
+
+  for (const [key, name] of [['Tab', 'First'], ['Shift+Tab', 'Last']] as const)
+    test(`${key} during a turn does not stop it, nor the zoom`, async ({ page }) => {
+      await start(page, "{ spread: 'single' }");
+      // Enlarged when it begins, it goes back to its size.
+      await page.getByRole('button', { name: 'Zoom in' }).evaluate((el) => (el as HTMLElement).click());
+      await page.clock.runFor(600);
+      const press = async () => {
+        if (key === 'Shift+Tab') await page.getByRole('button', { name: 'Zoom out' }).focus();
+        await page.keyboard.press(key);
+        await expect(spot(page, name)).toBeFocused();
+      };
+      await page.evaluate(() => (window as any).viewer.next());
+      await page.clock.runFor(100);
+      await press();
+      await page.clock.runFor(1000);
+      expect(await view(page)).toMatchObject({ scale: 1, index: 1 });
+      // Its page is hidden now, and the focus is not lost.
+      await expect(page.locator('.foliflip')).toBeFocused();
+      // Enlarged in the meantime, the new page stays large.
+      await page.evaluate(() => (window as any).viewer.next());
+      await page.clock.runFor(100);
+      await page.getByRole('button', { name: 'Zoom in' }).evaluate((el) => (el as HTMLElement).click());
+      await page.clock.runFor(32);
+      await press();
+      await page.clock.runFor(1000);
+      expect((await view(page)).index).toBe(2);
+      expect((await view(page)).scale).toBeCloseTo(2.5, 2);
+      await expect(page.locator('.foliflip')).toBeFocused();
+      await page.keyboard.press('Tab');
+      await page.clock.runFor(600);
+      await expect(spot(page, 'First')).toBeInViewport({ ratio: 0.99 });
+    });
+});
