@@ -1,5 +1,5 @@
 .foliflip { display: flex; flex-direction: column; width: 100%; height: 100%; contain: strict; outline-offset: -3px; }
-.foliflip:focus-visible, .ff-button:focus-visible, .ff-hotspot:focus-visible { outline: 3px solid var(--ff-focus, #075); }
+.foliflip:focus-visible, .ff-button:focus-visible, .ff-hotspot:focus-visible, .ff-retry:focus-visible { outline: 3px solid var(--ff-focus, #075); }
 .ff-hotspot:focus-visible { box-shadow: var(--ff-halo, inset) 0 0 0 5px #fff; }
 .ff-stage { flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; overflow: clip; }
 .ff-book { position: relative; height: var(--ff-h); touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; }
@@ -12,6 +12,15 @@
 /* Books made of images */
 .ff-box, .ff-box img { position: absolute; }
 .ff-loading { opacity: 0; }
+/* A page that waits for its picture. The number comes late, so it does not blink when the picture is quick. */
+.ff-number { position: absolute; inset: 0; display: grid; place-items: center; font-size: 28px; opacity: .7; pointer-events: none; animation: ff-late .2s .4s backwards; }
+.ff-content:not(:empty) + .ff-soon { display: none; }
+@keyframes ff-late { from { opacity: 0; } }
+.ff-retry { position: absolute; z-index: 2; inset: auto 0 8px; width: fit-content; min-height: 44px; max-width: 90%; margin: auto; padding: 0 20px; border: 0; border-radius: 22px; background: var(--ff-ink, #1d1d1b); color: var(--ff-paper, #fdfcf8); font: inherit; outline-offset: 2px; cursor: pointer; }
+/* With nothing else to see, under the number, and whole in a small page. */
+.ff-number ~ .ff-retry { inset: min(50% + 30px, 100% - 48px) 0 auto; }
+/* What has the focus is not hidden by the button. */
+.ff-content:has(:focus-visible):has(~ .ff-retry) { position: relative; z-index: 3; }
 /* Shade of the spine */
 .ff-page:not(.ff-paper)::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(270deg, #0003, #0000 7%); }
 .ff-page.ff-right::after { background: linear-gradient(90deg, #0003, #0000 7%); }

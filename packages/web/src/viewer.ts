@@ -16,6 +16,7 @@ const LABELS: Omit<Labels, 'zoomIn' | 'zoomOut'> = {
   book: 'Book',
   previous: 'Previous page',
   next: 'Next page',
+  retry: 'Try again',
   pages: (n, total) => (n.length > 1 ? `Pages ${n[0]} and ${n[1]} of ${total}` : `Page ${n[0]} of ${total}`),
 };
 
@@ -27,6 +28,10 @@ const LAYOUT = ['book', 'baseUrl', 'pageCount', 'renderPage', 'pageAspectRatio',
 interface Page {
   el: HTMLElement;
   abort: AbortController;
+  /** Shows until there is something to see. */
+  number: HTMLElement;
+  /** Only in a page that failed. */
+  retry?: HTMLElement | undefined;
 }
 
 interface Turn {
@@ -105,6 +110,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
   let queued: (() => void) | null = null;
   let dirty = false; // new pages were accepted but are not in place yet
   const pages = new Map<number, Page>();
+  let open: number[] = []; // pages of the last spread where the reader stopped
   const hooks: ((turning: boolean) => void)[] = [];
 
   const node = <K extends keyof HTMLElementTagNameMap>(tag: K, name: string, parent: HTMLElement) => {
@@ -186,7 +192,14 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
           },
           goToId: (id) => goTo(book.pages.findIndex((p) => p.id === id)),
           tap: (event) => opts.onHotspotTap?.(event),
-          onError: failed,
+          onReady(i) {
+            const page = pages.get(i);
+            if (!page?.retry) return;
+            rescue(page.retry);
+            page.retry.remove();
+            page.retry = undefined;
+          },
+          onError: lose,
         }),
       };
     }
@@ -234,25 +247,59 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     else console.error('foliflip: could not render page', pageIndex, error);
   }
 
+  /** The page could not be shown: it keeps its number, and gets a button to try again. */
+  function lose(error: unknown, i: number) {
+    const page = pages.get(i);
+    if (page && !page.retry) {
+      const content = page.el.firstChild as HTMLElement;
+      // Not over what the app could write, nor over an image. If a larger one hid them all, it comes back.
+      if (opts.book ? [...content.querySelectorAll<HTMLImageElement>('.ff-box>img')].some((img) => img.naturalWidth && !img.className) : content.firstChild) page.number.remove();
+      else content.after(page.number);
+      page.number.classList.remove('ff-soon');
+      const again = node('button', 'ff-retry', page.el);
+      again.type = 'button';
+      again.textContent = text('retry');
+      again.addEventListener('click', reload);
+      page.retry = again;
+    }
+    failed(error, i);
+  }
+
+  /** Mounts again the pages that failed. */
+  function reload() {
+    for (const [i, { el, retry }] of [...pages]) {
+      if (!retry) continue;
+      rescue(el);
+      unmount(i);
+    }
+    arrange();
+  }
+
   function mount(i: number) {
-    let page = pages.get(i);
-    if (page) return page.el;
+    if (pages.has(i)) return;
     const el = doc.createElement('div');
     el.className = 'ff-page';
     el.setAttribute('role', 'group');
-    page = { el, abort: new AbortController() };
-    pages.set(i, page);
+    const abort = new AbortController();
     // Reading order in the document, whatever order pages are mounted in.
     let next: HTMLElement = paper;
     let nearest = Infinity;
     for (const [j, p] of pages) if (j > i && j < nearest) (nearest = j), (next = p.el);
     book.insertBefore(el, next);
     const content = node('div', 'ff-content', el);
-    const context = { signal: page.abort.signal, goTo };
-    (async () => opts.renderPage(i, content, context))().catch((error) => {
-      if (!context.signal.aborted) failed(error, i);
+    const number = node('div', opts.book ? 'ff-number' : 'ff-number ff-soon', el);
+    number.textContent = String(i + 1);
+    number.setAttribute('aria-hidden', 'true');
+    pages.set(i, { el, abort, number });
+    const seen = () => number.remove();
+    // Any image of a book is enough, also the small one.
+    if (opts.book) content.addEventListener('load', seen, true);
+    const context = { signal: abort.signal, goTo };
+    (async () => opts.renderPage(i, content, context))().then(seen, (error) => {
+      if (!abort.signal.aborted) lose(error, i);
     });
-    return el;
+    // Most pages of an app are ready at once.
+    if (!opts.book && content.firstChild) seen();
   }
 
   function unmount(i: number) {
@@ -278,6 +325,12 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
       stack.set(turn.front, 3);
       if (turn.back !== null) stack.set(turn.back, 5);
     } else for (const i of current) stack.set(i, 1);
+
+    if (!turn) {
+      // It may have failed before the reader got here.
+      for (const i of current) if (!open.includes(i) && pages.get(i)?.retry) unmount(i);
+      open = current;
+    }
 
     const keep = new Set(stack.keys());
     // A long jump only needs its own pages; the neighbours come when it lands.
@@ -743,6 +796,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
   win.addEventListener('pointermove', move, passive);
   win.addEventListener('pointerup', up, { signal });
   win.addEventListener('pointercancel', up, { signal });
+  win.addEventListener('online', reload, { signal });
   // From a corner the sheet lifts in any direction, so the page must not scroll.
   book.addEventListener('touchstart', (e) => {
     brake = !!touch && e.touches.length === 1 && (touch.corner !== 0 || touch.active);
@@ -782,6 +836,7 @@ export function createFlipBook(container: HTMLElement, options: FlipBookOptions)
     status.setAttribute('aria-live', 'polite');
     bar.dir = opts.direction ?? 'ltr';
     root.classList.toggle('ff-bare', opts.controls === false);
+    for (const { retry } of pages.values()) if (retry) retry.textContent = text('retry');
   }
 
   const observer = new ResizeObserver(() => (size() ? measure() : tell()));

@@ -73,7 +73,7 @@ createFlipBook(document.querySelector<HTMLElement>('#viewer')!, {
 }
 ```
 
-The smallest image shows while the right one arrives. A hotspot with `href` is a link and one with only `data` is a button; `"href": "#p5"` goes to that page. A book with a mistake throws a `BookError` whose `path` says where, such as `pages[3].height`.
+The smallest image shows while the right one arrives, and before it, the number of the page. If the right one fails, there is a button to [try again](https://github.com/grovertb/foliflip/blob/main/docs/options.md#pages-that-fail). A hotspot with `href` is a link and one with only `data` is a button; `"href": "#p5"` goes to that page. A book with a mistake throws a `BookError` whose `path` says where, such as `pages[3].height`.
 
 ## Zoom
 

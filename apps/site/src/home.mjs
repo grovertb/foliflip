@@ -54,10 +54,10 @@ createFlipBook(element, pdf.source);`],
   const ids = Object.keys(code);
   const fan = [
     ['fold', '@foliflip/fold', '0.8', '/docs/packages/fold/'], ['css', 'style.css', '1', '/docs/options/#styles'], ['spots', 'hotspots', '0.7', '/docs/books/'],
-    ['viewer', 'foliflip', '9.1', '/docs/packages/web/'],
-    ['zoom', 'zoom', '3.3', '/docs/packages/web/#zoom'], ['react', '@foliflip/react', '2', '/docs/packages/react/'], ['pdf', '@foliflip/pdf', '3.4', '/docs/packages/pdf/'],
+    ['viewer', 'foliflip', '9.5', '/docs/packages/web/'],
+    ['zoom', 'zoom', '3.4', '/docs/packages/web/#zoom'], ['react', '@foliflip/react', '2', '/docs/packages/react/'], ['pdf', '@foliflip/pdf', '4', '/docs/packages/pdf/'],
   ].map(([id, name, kb, href]) => `<li class="${id}"><a href="${href}"><b>${kb}<small> ${t.fan.unit}</small></b><strong>${name}</strong><span>${t.items[id]}</span></a></li>`).join('');
-  const strings = { book: t.book, prev: t.prev, next: t.next, pages: t.pages, pair: t.pair, single: t.single, shop: t.shop, zoomIn: t.d.zoomIn, zoomOut: t.d.zoomOut, copied: t.code.copied, copy: t.code.copy, failed: t.code.failed };
+  const strings = { book: t.book, prev: t.prev, next: t.next, pages: t.pages, pair: t.pair, single: t.single, shop: t.shop, zoomIn: t.d.zoomIn, zoomOut: t.d.zoomOut, retry: t.d.retry, copied: t.code.copied, copy: t.code.copy, failed: t.code.failed };
 
   const body = `<main id="content">
 <section class="opening">

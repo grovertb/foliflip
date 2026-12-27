@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { linksPdf } from '../packages/pdf/test/links-pdf.ts';
@@ -45,6 +46,20 @@ test('the catalogue takes an order', async ({ page }) => {
   await page.getByRole('button', { name: 'Vaciarlo' }).click();
   await expect(page.locator('.order li')).toHaveCount(0);
   await expect(page.locator('.said')).toBeEmpty();
+});
+
+test('the weights are the ones of the README', async ({ page }) => {
+  const readme = readFileSync('README.md', 'utf8');
+  const web = /\| ([\d.]+) kB, zoom ([\d.]+),/.exec(readme)!;
+  await page.goto('/');
+  for (const [name, weight] of [
+    ['viewer', web[1]],
+    ['zoom', web[2]],
+    ['react', /React component.*\| ([\d.]+) kB/.exec(readme)![1]],
+    ['pdf', /Opens a PDF.*\| ([\d.]+) kB/.exec(readme)![1]],
+  ])
+    await expect(page.locator(`li.${name} b`)).toHaveText(`${weight} kB`);
+  await expect(page.locator('meta[name=description]')).toHaveAttribute('content', new RegExp(` ${web[1]} kB`));
 });
 
 test('a PDF opens and nothing is sent', async ({ page }) => {

@@ -336,6 +336,219 @@ test.describe('a connection that fails', () => {
   });
 });
 
+test.describe('a connection lost after opening', () => {
+  // With the processor busy, the browser may take seconds to draw a page that is already here.
+  test.slow();
+  const SOON = { timeout: 20_000 };
+  /** Each page is in pieces of its own, and comes when it is drawn. */
+  const long = Buffer.from(pagesPdf(Array.from({ length: 6 }, (_, i) => ({ width: 600, height: 840, content: `BT /F 24 Tf 20 800 Td (Page ${i + 1}) Tj ET\n${' '.repeat(4e5)}` }))), 'latin1');
+  const packed = gzipSync(long);
+  /**
+   * Gives everything, closes every connection, or says nothing about the pieces of the third page.
+   * - mute: says nothing about anything
+   * - slow: gives the pieces of the third page little by little, with more()
+   * - portal: answers with a web page, as the Wi-Fi of a hotel
+   * - whole: sends it at once and compressed, so its size is not the one that the server says
+   */
+  type Mood = 'fine' | 'down' | 'silent' | 'mute' | 'slow' | 'portal' | 'whole';
+  const serve = async (page: Page, options = '{}', mood: Mood = 'fine') => {
+    const net = { mood, quiet: 0, opened: 0, slow: [] as ((all?: boolean) => void)[], stop: () => {} };
+    const [begin, end] = [long.indexOf('\n8 0 obj'), long.indexOf('\n10 0 obj')];
+    const server = createServer((req, res) => {
+      if (req.url !== '/file.pdf') return void res.writeHead(404).end();
+      if (net.mood === 'down') return void res.destroy();
+      if (net.mood === 'portal') return void res.writeHead(200, { 'content-type': 'text/html' }).end('<h1>Welcome</h1>');
+      const [from, to] = (/^bytes=(\d{1,9})-(\d{1,9})$/.exec(req.headers.range ?? '') ?? []).slice(1).map(Number);
+      if (!to) net.opened++;
+      if (net.mood === 'mute') return;
+      if (!to) {
+        if (net.mood === 'whole') return void res.writeHead(200, { 'content-length': packed.length, 'content-encoding': 'gzip' }).end(packed);
+        // The rest of this one never comes, so that every page is asked for.
+        res.writeHead(200, { 'content-length': long.length, 'accept-ranges': 'bytes', 'cache-control': 'no-store' });
+        return void res.write(long.subarray(0, 1000));
+      }
+      if (net.mood === 'silent' && from! < end && to > begin) return void net.quiet++;
+      res.writeHead(206, { 'content-length': to + 1 - from!, 'cache-control': 'no-store' });
+      if (net.mood !== 'slow' || from! >= end || to <= begin) return void res.end(long.subarray(from, to + 1));
+      let at = from!;
+      net.slow.push((all) => (all ? res.end(long.subarray(at, to + 1)) : res.write(long.subarray(at, (at += 4000)))));
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    await page.route('**/dist/**', (route) => route.fulfill({ contentType: route.request().url().endsWith('css') ? 'text/css' : 'text/javascript', body: readFileSync(`${pdf}../web${new URL(route.request().url()).pathname}`) }));
+    await open(page, { options, origin: `http://127.0.0.1:${(server.address() as AddressInfo).port}` });
+    net.stop = () => (server.close(), server.closeAllConnections());
+    await page.evaluate(async () => {
+      const w = window as any;
+      w.show((w.pdf = await w.openPdf('/file.pdf')), { spread: 'single' });
+    });
+    await expect(picture(page)).toBeVisible(SOON);
+    return net;
+  };
+  const words = (page: Page) => page.locator('.ff-page:not([inert]) .ff-text');
+  const button = (page: Page) => page.getByRole('button', { name: 'Try again' });
+  const number = (page: Page) => page.locator('.ff-page:not([inert]) > .ff-number');
+  const goTo = (page: Page, index: number) => page.evaluate((index) => (window as any).viewer.goTo(index, { animate: false }), index);
+  const log = (page: Page) => page.evaluate(() => (window as any).log as [number, string][]);
+
+  test('a page that cannot be asked for says so, and the button draws it', async ({ page }) => {
+    const net = await serve(page);
+    net.mood = 'down';
+    await goTo(page, 2);
+    await expect(button(page)).toBeVisible(SOON);
+    await expect(number(page)).toHaveText('3');
+    const errors = await log(page);
+    expect(errors.length).toBeGreaterThan(0);
+    // The next page may fail too, before anyone gets to it.
+    expect(errors).toContainEqual([2, expect.stringMatching(/PdfError.* connection/)]);
+    // Still down: the button comes back.
+    await button(page).click();
+    await expect.poll(async () => (await log(page)).length, SOON).toBeGreaterThan(errors.length);
+    await expect(button(page)).toBeVisible(SOON);
+    net.mood = 'fine';
+    await button(page).click();
+    await expect(picture(page)).toBeVisible(SOON);
+    await expect(words(page)).toHaveText('Page 3', SOON);
+    await expect(button(page)).toHaveCount(0);
+    await expect(number(page)).toHaveCount(0);
+    // The others go on, with the new file.
+    await goTo(page, 5);
+    await expect(words(page)).toHaveText('Page 6', SOON);
+    await goTo(page, 0);
+    await expect(words(page)).toHaveText('Page 1', SOON);
+    // Only one file is open.
+    await expect.poll(() => page.workers().filter((w) => w.url().includes('pdf.worker')).length).toBe(1);
+    net.stop();
+  });
+
+  test('a page whose piece never comes gives up after the timeout, and the others can be read', async ({ page }) => {
+    const net = await serve(page, '{ timeout: 5000 }');
+    net.mood = 'silent';
+    await goTo(page, 2);
+    await expect(button(page)).toBeVisible(SOON);
+    await expect.poll(() => log(page)).toContainEqual([2, expect.stringMatching(/PdfError.* connection/)]);
+    await goTo(page, 0);
+    await expect(picture(page)).toBeVisible(SOON);
+    net.mood = 'fine';
+    // Nobody presses the button: the reader gets there.
+    await goTo(page, 2);
+    await expect(words(page)).toHaveText('Page 3', SOON);
+    await expect(picture(page)).toBeVisible(SOON);
+    net.stop();
+  });
+
+  test('a slow piece is not given up while it keeps arriving', async ({ page }) => {
+    await page.clock.install({ time: 0 });
+    await page.addInitScript(() => {
+      const w = window as any;
+      w.heard = 0;
+      w.Worker = class extends Worker {
+        constructor(...args: ConstructorParameters<typeof Worker>) {
+          super(...args);
+          this.addEventListener('message', () => w.heard++);
+        }
+      };
+    });
+    const net = await serve(page, '{ timeout: 10000 }');
+    // The next page too: nothing waits when the clock jumps.
+    await expect(page.locator('.ff-text')).toHaveCount(2, SOON);
+    await page.clock.pauseAt(600_000);
+    net.mood = 'slow';
+    await goTo(page, 2);
+    await expect.poll(() => net.slow.length, SOON).toBeGreaterThan(0);
+    const heard = () => page.evaluate(() => (window as any).heard as number);
+    // Twice the timeout in all, and never more than a part of it without anything.
+    for (let i = 0; i < 10; i++) {
+      const before = await heard();
+      for (const more of net.slow) more();
+      await expect.poll(heard, SOON).toBeGreaterThan(before);
+      await page.clock.runFor(2000);
+    }
+    await expect(button(page)).toHaveCount(0);
+    net.mood = 'fine';
+    await page.clock.resume();
+    for (const more of net.slow) more(true);
+    await expect(words(page)).toHaveText('Page 3', SOON);
+    expect(await log(page)).toEqual([]);
+    net.stop();
+  });
+
+  test('a web page in place of the file, when it opens again, does not spoil the next try', async ({ page }) => {
+    const net = await serve(page);
+    net.mood = 'portal';
+    await goTo(page, 2);
+    await expect(button(page)).toBeVisible(SOON);
+    await button(page).click();
+    await expect.poll(() => log(page), SOON).toContainEqual([2, expect.stringContaining('invalid-file')]);
+    await expect(button(page)).toBeVisible(SOON);
+    net.mood = 'fine';
+    await button(page).click();
+    await expect(words(page)).toHaveText('Page 3', SOON);
+    await expect(picture(page)).toBeVisible(SOON);
+    net.stop();
+  });
+
+  test('while it opens again and the server says nothing, the pages that are here can be read, and it can start over', async ({ page }) => {
+    const net = await serve(page, '{ timeout: 0 }');
+    net.mood = 'down';
+    await goTo(page, 2);
+    await expect(button(page)).toBeVisible(SOON);
+    net.mood = 'mute';
+    await button(page).click();
+    await expect.poll(() => net.opened, SOON).toBeGreaterThan(1);
+    await goTo(page, 0);
+    await expect(picture(page)).toBeVisible(SOON);
+    await expect(words(page)).toHaveText('Page 1', SOON);
+    // Back on the page that failed, it opens again, also in silence.
+    const { opened } = net;
+    await goTo(page, 2);
+    await expect.poll(() => net.opened, SOON).toBeGreaterThan(opened);
+    net.mood = 'fine';
+    await page.evaluate(() => void window.dispatchEvent(new Event('online')));
+    await expect(words(page)).toHaveText('Page 3', SOON);
+    await expect(picture(page)).toBeVisible(SOON);
+    net.stop();
+  });
+
+  test('when the connection comes back, a page that waits is drawn, and nothing is reported', async ({ page }) => {
+    const net = await serve(page, '{ timeout: 0 }');
+    net.mood = 'silent';
+    await goTo(page, 2);
+    await expect.poll(() => net.quiet).toBeGreaterThan(0);
+    await expect(number(page)).toBeVisible(SOON);
+    net.mood = 'fine';
+    await page.evaluate(() => void window.dispatchEvent(new Event('online')));
+    await expect(words(page)).toHaveText('Page 3', SOON);
+    await expect(picture(page)).toBeVisible(SOON);
+    expect(await log(page)).toEqual([]);
+    expect(net.opened).toBe(2);
+    net.stop();
+  });
+
+  test('a file that came whole is not asked for again', async ({ page }) => {
+    const net = await serve(page, '{}', 'whole');
+    await page.evaluate(() => void window.dispatchEvent(new Event('online')));
+    await goTo(page, 4);
+    await expect(words(page)).toHaveText('Page 5', SOON);
+    expect(net.opened).toBe(1);
+    net.stop();
+  });
+
+  test('closed while it waits or while it opens again, nothing is left', async ({ page }) => {
+    const net = await serve(page, '{ timeout: 0 }');
+    net.mood = 'silent';
+    await goTo(page, 2);
+    await expect.poll(() => net.quiet).toBeGreaterThan(0);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('online'));
+      (window as any).viewer.destroy();
+      return (window as any).pdf.close();
+    });
+    await expect.poll(() => page.workers().length).toBe(0);
+    expect(await log(page)).toEqual([]);
+    net.stop();
+  });
+});
+
 test.describe('links', () => {
   const PHONE = { width: 390, height: 700 };
   /** The same as in viewer.spec.ts: time only passes with page.clock.runFor(). */

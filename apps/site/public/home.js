@@ -3,7 +3,7 @@ import { createFlipBook } from './lib/foliflip.min.js';
 const $ = (s, root = document) => root.querySelector(s);
 const t = JSON.parse($('#strings').textContent);
 const fill = (s, values) => s.replace(/\{(\w)\}/g, (_, k) => values[k]);
-const labels = { previous: t.prev, next: t.next, zoomIn: t.zoomIn, zoomOut: t.zoomOut };
+const labels = { previous: t.prev, next: t.next, zoomIn: t.zoomIn, zoomOut: t.zoomOut, retry: t.retry };
 
 /* The opening: four sheets of live HTML, as large as the window lets them. */
 const frame = $('.frame');

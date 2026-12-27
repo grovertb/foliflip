@@ -109,6 +109,7 @@ Neither is published yet: the guides say how to use them from a copy of the repo
 - **The links of a PDF:** they work on their own, without `hotspots()`. In `openPdf`, `linkTarget: '_blank'` opens them in another tab, `onLinkTap` tells the app and `links: false` turns them off.
 - **A PDF does not open:** `openPdf` throws a `PdfError`, and its `reason` says why: `password-needed`, `password-wrong`, `invalid-file`, `server`, `connection`, `old-browser` or `unknown`.
 - **A link to another page:** in `renderPage`, use the `goTo` of the context: `renderPage(i, element, { goTo })`, or `renderPage={(i, { goTo }) => …}` in React.
+- **A page shows only its number and "Try again":** its image, its piece of the PDF or its `renderPage` failed. `onError` says why. Translate the button with `labels.retry`.
 - **Colors:** set `--ff-paper`, `--ff-ink` and `--ff-focus`. Only the [classes of the documentation](../../docs/options.md#styles) are public.
 - **Do not write plugins:** `PluginHost` and `PluginPage` are experimental.
 - **A PDF shows blank photos:** the folder `wasm` of `pdfjs-dist` was not copied. See the README of `@foliflip/pdf`.

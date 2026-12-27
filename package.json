@@ -40,7 +40,7 @@
     {
       "name": "foliflip",
       "path": "packages/web/dist/foliflip.min.js",
-      "limit": "9.15 kB",
+      "limit": "9.6 kB",
       "gzip": true
     },
     {
@@ -52,7 +52,7 @@
     {
       "name": "foliflip/zoom",
       "path": "packages/web/dist/zoom.min.js",
-      "limit": "3.35 kB",
+      "limit": "3.45 kB",
       "gzip": true
     },
     {
@@ -64,7 +64,7 @@
     {
       "name": "@foliflip/pdf",
       "path": "packages/pdf/dist-test/pdf.min.js",
-      "limit": "3.5 kB",
+      "limit": "4.05 kB",
       "gzip": true
     },
     {
@@ -76,7 +76,7 @@
     {
       "name": "foliflip/style.css",
       "path": "packages/web/dist/style.css",
-      "limit": "1.05 kB",
+      "limit": "1.25 kB",
       "gzip": true
     }
   ]

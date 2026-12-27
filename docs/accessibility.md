@@ -10,6 +10,7 @@ This page is about the web. See also the ones of [React Native](react-native.md#
 | Keyboard | Arrows, Page Up, Page Down, Home and End turn the pages. With zoom, `+`, `-` and `Escape`, and the arrows move the enlarged page. If the focused element goes away with its page, the focus goes to the viewer |
 | Hands that cannot drag | The buttons do all that dragging does, and are 44 px |
 | Reduced motion | Pages fade in 0.16 s instead of folding. The sheet still follows the finger |
+| Pages that fail | A page that cannot be shown has a button to try again, 44 px high, that the keyboard and screen readers find after its links. When it is pressed, the focus goes to the viewer |
 | PDF files | The words of each page are read, in the order they have in the file. A scanned page has no words. Its links can be reached with the keyboard, with their description or the words under them |
 
 The tests run [axe](https://github.com/dequelabs/axe-core) on images, HTML, PDF, two pages, right to left, zoom and a sheet in the air. A tool finds only some of the problems: try your catalogue with a screen reader too.
@@ -31,6 +32,7 @@ export const open = (element: HTMLElement, book: Book) =>
       next: 'Página siguiente',
       zoomIn: 'Acercar',
       zoomOut: 'Alejar',
+      retry: 'Reintentar',
       pages: (n, total) => (n.length > 1 ? `Páginas ${n[0]} y ${n[1]} de ${total}` : `Página ${n[0]} de ${total}`),
     },
   });

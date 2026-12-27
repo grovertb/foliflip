@@ -52,7 +52,7 @@ export async function show(element: HTMLElement, file: Blob | string) {
 | `password` | For the files that need one. |
 | `signal` | Stops opening. Use it when a second file is chosen before the first one is ready. |
 | `onProgress` | Bytes read and total. The total is `0` when the server does not say it. If it sends the file compressed, the total begins with the compressed size, and is `0` once more than that has come. |
-| `timeout` | Milliseconds without receiving anything of the file before it gives up. `0` or `Infinity` waits forever. Default: `30000`. |
+| `timeout` | Milliseconds without receiving anything of the file before it gives up, also with a page of an open file. A slow page that keeps arriving is not given up. `0` or `Infinity` waits forever. Default: `30000`. |
 | `pdfjs` | The PDF.js module, for pages without a bundler. |
 
 Each page is drawn at the width of the screen, up to 2.4 pixels per point, and kept as an image. With the zoom plugin, only the enlarged page is drawn larger, at 2160 pixels or more.
@@ -92,7 +92,11 @@ export async function openOrAsk(file: Blob, options: OpenPdfOptions) {
 
 If you stop it with `signal`, it fails with the reason of the signal, as `fetch` does: an `AbortError`, that is not a `PdfError`.
 
-A file that lost a page opens with the ones before it. The lost one is the last, it is empty, and `onError` of the viewer is called with its `pageIndex`.
+A file that lost a page opens with the ones before it. The lost one is the last, it only has its number and a button to try again, and `onError` of the viewer is called with its `pageIndex`.
+
+## When the connection is lost later
+
+The browser asks for a large file in pieces, as the pages need them. If the piece of a page does not arrive, `onError` gets a `PdfError` with the reason `connection`, and the page has a [button to try again](https://github.com/grovertb/foliflip/blob/main/docs/options.md#pages-that-fail). To try again opens the file again from its address, inside, and keeps the page: the address must still work. It also happens by itself when the connection comes back. A `Blob` is whole from the start.
 
 ## Links
 

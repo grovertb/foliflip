@@ -14,6 +14,8 @@ type View = [scale: number, x: number, y: number];
 /** Pinch, double tap, buttons, keyboard and Ctrl with the wheel. */
 export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
   if (!(max >= 1 && max < Infinity)) throw new RangeError('foliflip: max must be a number, 1 or more');
+  /** Addresses that failed. */
+  const lost = new Set<string>();
   return {
     name: 'zoom',
     setup(host) {
@@ -45,7 +47,7 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
       let pan: { from: XY; x: number; y: number; vx: number; vy: number; time: number; moved: boolean } | null = null;
       let press: { at: XY; time: number } | null = null;
       let tap: { at: XY; time: number } | null = null;
-      let detail: { page: number; el: HTMLElement; layer: HTMLElement; abort: AbortController } | null = null;
+      let detail: { page: number; el: HTMLElement; layer: HTMLElement; abort: AbortController; lost: boolean } | null = null;
 
       const local = (e: { clientX: number; clientY: number }): XY => {
         const r = stage.getBoundingClientRect();
@@ -159,10 +161,14 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
         if (pictures.length) pictures[pictures.length - 1]!.after(layer);
         // Not in the content, that may replace what it has.
         else el.append(layer);
-        detail = { page: wanted, el, layer, abort };
+        const now = (detail = { page: wanted, el, layer, abort, lost: false as boolean });
         draw.then(
           () => (layer.style.opacity = '1'),
-          (error) => abort.signal.aborted || host.failed(error, wanted),
+          (error) => {
+            if (abort.signal.aborted) return;
+            now.lost = true;
+            host.failed(error, wanted);
+          },
         );
       }
       function closest() {
@@ -177,10 +183,27 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
         const img = doc.createElement('img');
         img.alt = '';
         until.addEventListener('abort', () => img.removeAttribute('src'));
-        img.src = host.resolve(best!.src);
         layer.append(img);
-        return img.decode();
+        const url = host.resolve(best!.src);
+        const show = async (): Promise<void> => {
+          if (until.aborted) return;
+          img.src = url;
+          try {
+            await img.decode();
+          } catch (error) {
+            // Twice: the browser may keep that answer, so it is asked for past its cache.
+            if (!until.aborted && lost.delete(url) && (await fetch(url, { cache: 'reload', mode: 'no-cors', signal: until }).catch(() => {}))) return show();
+            lost.add(url);
+            throw error;
+          }
+        };
+        return show();
       }
+      win.addEventListener('online', () => {
+        if (!detail?.lost) return;
+        detail.page = -1; // draws it again
+        sharpen();
+      }, { signal });
 
       /** Moves at once, for wheels and trackpads: they already go little by little. A glide goes on, to the new place. */
       const jump = (scale: number, tx: number, ty: number) => {
