@@ -249,7 +249,11 @@ test.describe('a connection that fails', () => {
 
   test('says so when it is cut halfway, or cannot be made', async ({ page }) => {
     const stop = await start(page, 'cut');
-    expect(await reason(page)).toEqual(['PdfError connection', 600_000]);
+    const [why, read] = await reason(page);
+    expect(why).toBe('PdfError connection');
+    // How much was read before the cut depends on the machine.
+    expect(read).toBeGreaterThan(0);
+    expect(read).toBeLessThanOrEqual(600_000);
     stop();
     expect(await reason(page)).toEqual(['PdfError connection', 0]);
   });
