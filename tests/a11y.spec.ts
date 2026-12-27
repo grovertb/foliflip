@@ -74,7 +74,9 @@ test('axe finds nothing in two pages, right to left and without buttons', async 
 test('axe finds nothing in pages that failed', async ({ page }) => {
   await open(page, 'book', '{ initialPageIndex: 1 }', { width: 1200, height: 800 });
   await page.route('**/*.svg', (route) => route.abort());
-  await page.evaluate((book) => (window as any).viewer.update({ book, onError() {} }), { ...book, title: 'Lost' });
+  // Other addresses: Firefox does not ask again for the pictures that it already has.
+  const lost = { ...book, pages: book.pages.map((p) => ({ ...p, images: p.images.map((image) => ({ ...image, src: `lost/${image.src}` })) })) };
+  await page.evaluate((book) => (window as any).viewer.update({ book, onError() {} }), lost);
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(2);
   // The number is seen a little later.
   await expect(page.locator('.ff-page:not([inert]) > .ff-number').first()).toHaveCSS('opacity', '0.7');

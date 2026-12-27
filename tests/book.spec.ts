@@ -284,7 +284,7 @@ test.describe('awkward moments', () => {
 
   test('opens in a document without an address', async ({ page }) => {
     await open(page, makeBook(1));
-    const src = await page.evaluate((book) => {
+    await page.evaluate((book) => {
       const frame = document.body.appendChild(document.createElement('iframe'));
       frame.style.cssText = 'width:400px;height:600px';
       const doc = frame.contentDocument!;
@@ -292,9 +292,10 @@ test.describe('awkward moments', () => {
       doc.body.innerHTML = '<div style="height:500px"></div><style>.foliflip,.ff-stage{height:100%}</style>';
       book.pages[0]!.images = [{ width: 320, src: 'https://cdn.test/a.webp' }] as any;
       (window as any).create(doc.body.firstElementChild, { book, onError() {} });
-      return doc.querySelector('.ff-box img')!.getAttribute('srcset');
     }, makeBook(1));
-    expect(src).toBe('https://cdn.test/a.webp 320w');
+    // WebKit may give the frame its size a little later, and the pages wait for it.
+    const src = () => page.evaluate(() => document.querySelector('iframe')!.contentDocument!.querySelector('.ff-box img')?.getAttribute('srcset'));
+    await expect.poll(src).toBe('https://cdn.test/a.webp 320w');
   });
 
   test('an update from onTurnEnd is newer than the one that landed the sheet', async ({ page }) => {
