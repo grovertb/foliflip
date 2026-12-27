@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 // Files that are hard to open, for the tests. Every character is a byte: read them as latin1.
 
 /** Puts the objects one after another, the catalog first, with their table. */
@@ -56,39 +54,16 @@ export function longPdf(count: number): string {
 
 export const emptyPdf = () => pagesPdf([]);
 
-function rc4(key: Buffer, data: Buffer): Buffer {
-  const s = Array.from({ length: 256 }, (_, i) => i);
-  for (let i = 0, j = 0; i < 256; i++) {
-    j = (j + s[i]! + key[i % key.length]!) & 255;
-    [s[i], s[j]] = [s[j]!, s[i]!];
-  }
-  let a = 0;
-  let b = 0;
-  return data.map((v) => {
-    a = (a + 1) & 255;
-    b = (b + s[a]!) & 255;
-    [s[a], s[b]] = [s[b]!, s[a]!];
-    return v ^ s[(s[a]! + s[b]!) & 255]!;
-  }) as Buffer;
-}
-/** One page that asks for a password, with the oldest protection of the format. */
-export function lockedPdf(password: string): string {
-  const md5 = (...data: Buffer[]) => createHash('md5').update(Buffer.concat(data)).digest();
-  const fill = Buffer.from('28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A', 'hex');
-  const pad = (text: string) => Buffer.concat([Buffer.from(text, 'latin1'), fill]).subarray(0, 32);
-  const id = Buffer.alloc(16, 7);
-  const owner = rc4(md5(pad('owner')).subarray(0, 5), pad(password));
-  const key = md5(pad(password), owner, Buffer.from([0xfc, 0xff, 0xff, 0xff]), id).subarray(0, 5);
-  const text = rc4(md5(key, Buffer.from([5, 0, 0, 0, 0])).subarray(0, 10), Buffer.from(words(20, 800, 'Secret'), 'latin1')).toString('latin1');
-  return file(
+/** One page that asks for the password "rice". It is written already locked, with the oldest protection of the format. */
+export const lockedPdf = () =>
+  file(
     [
       '<< /Type /Catalog /Pages 2 0 R >>',
       '<< /Type /Pages /Count 1 /Kids [4 0 R] >>',
       FONT,
       '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 840] /Resources << /Font << /F 3 0 R >> >> /Contents 5 0 R >>',
-      stream(text),
-      `<< /Filter /Standard /V 1 /R 2 /P -4 /O <${owner.toString('hex')}> /U <${rc4(key, fill).toString('hex')}> >>`,
+      stream(Buffer.from('78aa24e4f17ddd276793a9c3c5ee53b1cd8a3fffb1745b23a5a6f4d4cd4c303c2269033f78', 'hex').toString('latin1')),
+      '<< /Filter /Standard /V 1 /R 2 /P -4 /O <93f20f5319662a774442fb072e3d9f19e9d130ec09a4d0061e78fe920f7ab62f> /U <62adeb50e885d0af20cc5fd0874f2803d4c738e5f30cf6d71b1a73bf8e295baa> >>',
     ],
-    `/Encrypt 6 0 R /ID [<${id.toString('hex')}> <${id.toString('hex')}>]`,
+    '/Encrypt 6 0 R /ID [<07070707070707070707070707070707> <07070707070707070707070707070707>]',
   );
-}
