@@ -56,6 +56,41 @@ Each page is drawn at the width of the screen, up to 2.4 pixels per point, and k
 
 The sheet has the proportions of the first page. Pages with others are centered in it. The text of the PDF cannot be selected or copied yet.
 
+## When a file does not open
+
+`openPdf` fails with an error. Its `name` says why, to show your own message:
+
+| `name` | |
+|---|---|
+| `PasswordException` | It needs a password, or the one given is wrong: `code` is 1 or 2. |
+| `InvalidPDFException` | It is not a PDF, it is cut or damaged, or it has no pages. |
+| `ResponseException` | The server did not give it: `status` has the code. |
+| `AbortError` | You stopped it with `signal`. |
+| `UnknownErrorException` | The connection was lost. |
+
+When the connection is lost halfway, or the server stops answering, there may be no error at all. Give it a time limit with `signal`, that starts again on every `onProgress`:
+
+```ts
+import { openPdf, type OpenPdfOptions } from '@foliflip/pdf';
+
+export async function openWithLimit(url: string, options: OpenPdfOptions, seconds = 20) {
+  const stop = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => stop.abort(), seconds * 1000);
+  };
+  wait();
+  try {
+    return await openPdf(url, { ...options, signal: stop.signal, onProgress: wait });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+```
+
+A file that lost a page opens with the ones before it. The lost one is the last, it is empty, and `onError` of the viewer is called with its `pageIndex`.
+
 ## Links
 
 The links of the file work, also with the keyboard, with zoom and for screen readers. There is nothing to add: `hotspots()` is not needed, and `onHotspotTap` is not called for them.

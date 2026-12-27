@@ -2,19 +2,21 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { emptyPdf, lockedPdf, longPdf, pagesPdf } from '../packages/pdf/test/hard-pdf.ts';
 import { linksPdf } from '../packages/pdf/test/links-pdf.ts';
 
 const pdf = fileURLToPath(new URL('../packages/pdf/', import.meta.url));
 const types: Record<string, string> = { mjs: 'text/javascript', js: 'text/javascript', wasm: 'application/wasm', pdf: 'application/pdf' };
 
 /** sample.pdf: six pages. The second one is wide and the third one has a JPEG 2000 photo with red and blue squares. */
-async function open(page: Page, { options = '{}', viewport = { width: 390, height: 700 } } = {}) {
+async function open(page: Page, { options = '{}', viewport = { width: 390, height: 700 }, files = {} as Record<string, string> } = {}) {
   await page.setViewportSize(viewport);
   await page.route('**/fixture/**', (route) => {
     const path = new URL(route.request().url()).pathname.slice('/fixture/'.length);
     if (!path)
       return route.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="stylesheet" href="/dist/style.css"><style>body{margin:0}#v{height:100vh}</style><div id="v"></div>' });
     if (path === 'links.pdf') return route.fulfill({ contentType: types.pdf, body: linksPdf() });
+    if (path in files) return route.fulfill({ contentType: types.pdf, body: Buffer.from(files[path]!, 'latin1') });
     const file = path.startsWith('pdfjs/') ? `node_modules/pdfjs-dist/${path.slice(6)}` : path === 'pdf.js' ? 'dist-test/pdf.min.js' : `test/${path}`;
     try {
       return route.fulfill({ contentType: types[path.split('.').pop()!] ?? 'application/octet-stream', body: readFileSync(pdf + file) });
@@ -408,5 +410,87 @@ test.describe('links', () => {
     await show(page, 0, { options: '{ links: false }' });
     await expect(page.locator('.ff-page:not([inert]) .ff-text')).toHaveCount(1);
     await expect(page.locator('.ff-hotspot')).toHaveCount(0);
+  });
+});
+
+test.describe('hard files', () => {
+  const A4 = { width: 600, height: 840 };
+  const three = pagesPdf([A4, A4, A4]);
+  /** Opens a file and shows it, and gives its number of pages or the reason: name, code and message. */
+  const show = (page: Page, name: string, more = {}): Promise<any> =>
+    page.evaluate(async ([name, more]) => {
+      const w = window as any;
+      try {
+        const pdf = await w.openPdf(`/fixture/${name}`, more);
+        w.show(pdf, { spread: 'single' });
+        return pdf.pageCount as number;
+      } catch (e: any) {
+        return [e.name, e.code ?? e.status, e.message];
+      }
+    }, [name, more] as const);
+  const words = (page: Page) => page.locator('.ff-page:not([inert]) .ff-text');
+  const log = (page: Page) => page.evaluate(() => (window as any).log);
+
+  test('with a password: asks for it, says when it is wrong, and opens', async ({ page }) => {
+    await open(page, { files: { 'locked.pdf': lockedPdf('rice') } });
+    expect((await show(page, 'locked.pdf')).slice(0, 2)).toEqual(['PasswordException', 1]);
+    expect((await show(page, 'locked.pdf', { password: 'beans' })).slice(0, 2)).toEqual(['PasswordException', 2]);
+    expect(await show(page, 'locked.pdf', { password: 'rice' })).toBe(1);
+    await expect(words(page)).toHaveText('Secret');
+  });
+
+  for (const [name, body] of [['empty', ''], ['cut in half', three.slice(0, three.length / 2)], ['a web page', '<!doctype html><p>Not found</p>'], ['without pages', emptyPdf()], ['with its first page lost', three.replace('4 0 R', '99 0 R')]] as const)
+    test(`${name}: says that it is not valid`, async ({ page }) => {
+      await open(page, { files: { 'bad.pdf': body } });
+      const [error, , message] = await show(page, 'bad.pdf');
+      expect(error).toBe('InvalidPDFException');
+      expect(message).toMatch(/PDF/);
+    });
+
+  test('with a page lost, the ones before it can be read', async ({ page }) => {
+    await open(page, { files: { 'lost.pdf': three.replace('6 0 R', '99 0 R') } });
+    // PDF.js counts until the one that it does not find.
+    expect(await show(page, 'lost.pdf')).toBe(2);
+    await expect(words(page)).toHaveText('Page 1');
+    await expect.poll(() => log(page)).toEqual([[1, expect.any(String)]]);
+  });
+
+  test('without its table of contents at the end, it is repaired', async ({ page }) => {
+    await open(page, { files: { 'moved.pdf': three.replace(/startxref\n\d+/, 'startxref\n7') } });
+    expect(await show(page, 'moved.pdf')).toBe(3);
+    await expect(words(page)).toHaveText('Page 1');
+  });
+
+  test('pages of many sizes keep their proportions, also enlarged', async ({ page }) => {
+    const sizes = [[600, 840], [840, 600], [300, 1500], [2400, 3400], [200, 200]] as const;
+    await open(page, { files: { 'sizes.pdf': pagesPdf(sizes.map(([width, height]) => ({ width, height }))) } });
+    expect(await show(page, 'sizes.pdf', {})).toBe(5);
+    await page.evaluate(() => (window as any).viewer.update({ motion: 'reduced' }));
+    const ratio = (img: Element) => (img as HTMLImageElement).naturalWidth / (img as HTMLImageElement).naturalHeight;
+    for (const [i, [width, height]] of sizes.entries()) {
+      await page.evaluate((i) => (window as any).viewer.goTo(i, { animate: false }), i);
+      await expect(words(page)).toHaveText(`Page ${i + 1}`);
+      expect(await picture(page).evaluate(ratio)).toBeCloseTo(width / height, 1);
+      await expect(picture(page)).toHaveCSS('object-fit', 'contain');
+      await page.getByRole('button', { name: 'Zoom in' }).click();
+      const sharp = page.locator('.ff-page > div:not(.ff-content) > img');
+      await expect(sharp).toHaveCount(1);
+      expect(await sharp.evaluate(ratio)).toBeCloseTo(width / height, 1);
+      await page.getByRole('button', { name: 'Zoom out' }).click();
+      await expect(sharp).toHaveCount(0);
+    }
+    expect(await log(page)).toEqual([]);
+  });
+
+  test('300 pages with an index of 300 links: all work, and only near pages are drawn', async ({ page }) => {
+    await open(page, { files: { 'long.pdf': longPdf(300) } });
+    expect(await show(page, 'long.pdf')).toBe(300);
+    await expect(page.locator('.ff-hotspot')).toHaveCount(300);
+    await page.getByRole('button', { name: 'Item 237', exact: true }).click();
+    await expect(page.locator('.ff-status')).toHaveText('Page 237 of 300');
+    await expect(words(page)).toHaveText('Page 237');
+    await expect(page.locator('.ff-hotspot')).toHaveCount(0);
+    await expect(page.locator('.ff-content > img')).toHaveCount(3);
+    expect(await log(page)).toEqual([]);
   });
 });

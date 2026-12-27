@@ -1,7 +1,8 @@
 import type { FlipBookOptions, RenderContext } from 'foliflip';
 import { readLinks, type Place } from './links.ts';
 
-type PdfJs = Pick<typeof import('pdfjs-dist'), 'getDocument' | 'GlobalWorkerOptions'>;
+/** What openPdf needs from the PDF.js module. */
+export type PdfJs = Pick<typeof import('pdfjs-dist'), 'getDocument' | 'GlobalWorkerOptions'>;
 
 export interface OpenPdfOptions {
   /** Address of `pdfjs-dist/legacy/build/pdf.worker.min.mjs`. */
@@ -65,8 +66,13 @@ export async function openPdf(file: Blob | string | URL, options: OpenPdfOptions
     signal?.addEventListener('abort', stop);
     if (options.onProgress) task.onProgress = ({ loaded, total }: { loaded: number; total: number }) => options.onProgress!(loaded, total || 0);
     const pdf = await task.promise;
-    const { width, height } = (await pdf.getPage(1)).getViewport({ scale: 1 });
+    const first = await pdf.getPage(1).catch((cause) => {
+      if (/Response/.test(cause.name)) throw cause;
+      // PDF.js only says that the request is not valid.
+      throw Object.assign(new Error('foliflip: this PDF has no pages, or the first one is damaged', { cause }), { name: 'InvalidPDFException' });
+    });
     signal?.throwIfAborted();
+    const { width, height } = first.getViewport({ scale: 1 });
     return { pageCount: pdf.numPages, source: { pageCount: pdf.numPages, pageAspectRatio: width / height, ...painter(pdf, options.links !== false) }, close: () => task!.destroy() };
   } catch (error) {
     stop();
