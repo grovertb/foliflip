@@ -7,7 +7,9 @@ import {
 import { createPortal } from 'react-dom';
 import { createFlipBook, parseBook, resolveUrl, type Book, type FlipBook as Viewer, type FlipBookOptions, type TurnOptions } from 'foliflip';
 
-export type { Book, BookImage, BookPage, FlipBookPlugin, Hotspot, HotspotTap, Labels, TurnOptions } from 'foliflip';
+export type {
+  Book, BookImage, BookPage, FlipBookError, FlipBookPlugin, Hotspot, HotspotTap, Labels, PageChange, PageContext, RenderContext, TurnEnd, TurnOptions, TurnStart,
+} from 'foliflip';
 
 /** What a ref to the component gives. */
 export interface FlipBookController {
