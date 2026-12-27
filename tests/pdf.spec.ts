@@ -200,7 +200,9 @@ test('a worker that is not there is not taken for a bad file', async ({ page }) 
 });
 
 test.describe('a connection that fails', () => {
-  const file = Buffer.from(pagesPdf(Array(3).fill({ width: 600, height: 840 })).replace('\n', `\n%${' '.repeat(1.5e6)}\n`), 'latin1');
+  const three = pagesPdf(Array(3).fill({ width: 600, height: 840 }));
+  const second = three.indexOf('\n') + 1;
+  const file = Buffer.from(`${three.slice(0, second)}%${' '.repeat(1.5e6)}\n${three.slice(second)}`, 'latin1');
   /** The table of this one is at its end and its only page in the middle, each in a piece of its own. */
   const apart = Buffer.from(pagesPdf(Array(3).fill({ width: 600, height: 840, content: ' '.repeat(3e5) })).replace('/Count 3 /Kids [4 0 R 6 0 R 8 0 R]', '/Count 1 /Kids [6 0 R            ]'), 'latin1');
   /** It takes half the bytes when it travels, so more arrive than the server says. */
@@ -216,7 +218,7 @@ test.describe('a connection that fails', () => {
     const lost = kind === 'end silent' ? body.length - 1 : kind.startsWith('page') ? body.indexOf('\n6 0 obj') : -1;
     const server = createServer((req, res) => {
       if (req.url !== '/file.pdf') return void res.writeHead(404).end();
-      const [from, to] = (/(\d+)-(\d+)/.exec(req.headers.range ?? '') ?? []).slice(1).map(Number);
+      const [from, to] = (/^bytes=(\d{1,9})-(\d{1,9})$/.exec(req.headers.range ?? '') ?? []).slice(1).map(Number);
       if (to) {
         const piece = body.subarray(from, to + 1);
         if (from! <= lost && lost <= to) {
