@@ -1,5 +1,6 @@
 import { FlipBook, type Book, type FlipBookController, type PageSource } from '@foliflip/react';
 import { Activity, Suspense, use, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { PdfFile } from '@foliflip/pdf';
 
 const style = { height: 600 };
 
@@ -119,6 +120,28 @@ export function Source() {
       <button onClick={() => setSource(make('First', 4))}>First file</button>
       <button onClick={() => setSource(make('Second', 2))}>Second file</button>
       <FlipBook source={source} style={{ height: 500 }} />
+    </>
+  );
+}
+
+/** A PDF and then another one in the same viewer, as with a list of files. The page brings what opens them. */
+export function Pdf() {
+  const [name, setName] = useState('links.pdf');
+  const [pdf, setPdf] = useState<PdfFile>();
+  useEffect(() => {
+    const stop = new AbortController();
+    (window as unknown as { openPdf: (file: string, signal: AbortSignal) => Promise<PdfFile> }).openPdf(name, stop.signal).then(
+      (next) => setPdf((old) => (setTimeout(() => old?.close()), next)),
+      (error) => stop.signal.aborted || console.error(error),
+    );
+    return () => stop.abort();
+  }, [name]);
+  return (
+    <>
+      <button onClick={() => setName('links.pdf')}>With links</button>
+      <button onClick={() => setName('sample.pdf')}>Without links</button>
+      <button onClick={() => setName('other.pdf')}>With others</button>
+      <FlipBook source={pdf?.source} spread="single" style={style} />
     </>
   );
 }

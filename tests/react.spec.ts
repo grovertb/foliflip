@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
+import { linksPdf } from '../packages/pdf/test/links-pdf.ts';
 
 const out = fileURLToPath(new URL('../packages/react/dist-test/', import.meta.url));
 
@@ -168,4 +169,79 @@ test('takes pages drawn by others, such as a PDF, and changes them', async ({ pa
   await expect(page.locator('.ff-status')).toHaveText('Page 1 of 2');
   await expect(page.locator('.foliflip')).toHaveCount(1);
   expect(errors).toEqual([]);
+});
+
+test.describe('a PDF', () => {
+  const pdf = fileURLToPath(new URL('../packages/pdf/', import.meta.url));
+  /** Waits for the file and the words of its page, that go before the links. */
+  const start = async (page: Page) => {
+    await page.route('**/pdf/**', (route) => {
+      const path = new URL(route.request().url()).pathname.slice('/pdf/'.length);
+      const js = { contentType: 'text/javascript' };
+      if (path === 'links.pdf') return route.fulfill({ body: linksPdf() });
+      if (path === 'other.pdf') return route.fulfill({ body: linksPdf().replaceAll('shop.test', 'cafe.test').replaceAll('Chapter one', 'Coffee menu') });
+      if (path === 'pdf.js') return route.fulfill({ ...js, body: readFileSync(pdf + 'dist-test/pdf.min.js') });
+      try {
+        const body = readFileSync(pdf + (path === 'sample.pdf' ? 'test/sample.pdf' : `node_modules/pdfjs-dist/${path}`));
+        return route.fulfill({ ...(path.endsWith('.mjs') && js), body });
+      } catch {
+        return route.fulfill({ status: 404 });
+      }
+    });
+    await page.addInitScript(() => {
+      (window as any).openPdf = async (name: string, signal: AbortSignal) => {
+        const build = '/pdf/legacy/build/';
+        const { openPdf } = await import('/pdf/pdf.js' as string);
+        const pdfjs = await import(`${build}pdf.min.mjs`);
+        return openPdf(`/pdf/${name}`, { pdfjs, signal, workerSrc: `${build}pdf.worker.min.mjs`, rendererSrc: `${build}pdf.renderer.min.mjs`, assetsUrl: '/pdf/' });
+      };
+    });
+    return open(page, 'Pdf');
+  };
+  const status = (page: Page) => page.locator('.ff-status');
+
+  test('its links turn the page or open a tab, inside React', async ({ page, context }) => {
+    await context.route('https://shop.test/**', (route) => route.fulfill({ contentType: 'text/html', body: 'Shop' }));
+    const errors = await start(page);
+    const [shop] = await Promise.all([context.waitForEvent('page'), page.getByRole('link', { name: 'The shop' }).click()]);
+    await expect(shop).toHaveURL('https://shop.test/rice?a=1');
+    await expect(status(page)).toHaveText('Page 1 of 7');
+    await page.getByRole('button', { name: 'Chapter two' }).click();
+    await expect(status(page)).toHaveText('Page 5 of 7');
+    // And back, with the one of that page.
+    await page.getByRole('button', { name: '#1' }).press('Enter');
+    await expect(status(page)).toHaveText('Page 1 of 7');
+    expect(errors).toEqual([]);
+  });
+
+  test('another file in the same viewer leaves no link of the one before', async ({ page }) => {
+    const errors = await start(page);
+    await expect(page.getByRole('link', { name: 'The shop' })).toBeVisible();
+    const viewer = await page.locator('.foliflip').elementHandle();
+    await page.getByRole('button', { name: 'Without links' }).click();
+    await expect(status(page)).toHaveText('Page 1 of 6');
+    await expect(page.locator('.ff-page:not([inert]) .ff-content > img')).toBeVisible();
+    await expect(page.locator('.ff-page:not([inert]) .ff-text')).toHaveCount(1);
+    await expect(page.locator('.ff-hotspot')).toHaveCount(0);
+    await page.getByRole('button', { name: 'With others' }).click();
+    await expect(page.locator('a[href="https://cafe.test/rice?a=1"]')).toBeVisible();
+    await expect(page.locator('a[href*="shop.test"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Coffee menu' }).click();
+    await expect(status(page)).toHaveText('Page 3 of 7');
+    // Still the same viewer.
+    expect(await viewer!.evaluate((el) => el.isConnected)).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
+  test('changed many times in a row, only the last file stays, with no error', async ({ page }) => {
+    const errors = await start(page);
+    await expect(page.getByRole('link', { name: 'The shop' })).toBeVisible();
+    // Some are still opening, or reading their links, when the next one is chosen.
+    for (let i = 0; i < 6; i++) await page.getByRole('button', { name: i % 2 ? 'With links' : 'With others' }).click();
+    await page.getByRole('button', { name: 'Without links' }).click();
+    await expect(status(page)).toHaveText('Page 1 of 6');
+    await expect(page.locator('.ff-page:not([inert]) .ff-text')).toHaveCount(1);
+    await expect(page.locator('.ff-hotspot')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });
