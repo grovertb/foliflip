@@ -2,7 +2,7 @@
 
 React Native component for FoliFlip, a flipbook viewer with a realistic page fold. No native code of its own: the turn runs on the UI thread with Reanimated, and React hears about it only when it starts and when it ends.
 
-> Early version, not on npm yet. Tried on a 120 Hz Android phone, with one and two pages, right to left and with zoom. It still has to be tried on an iPhone, on a slower phone and with screen readers.
+> Early version, not on npm yet. Tried on two Android phones, at 60 and 120 Hz, with one and two pages, right to left and with zoom. It still has to be tried on an iPhone, on a slower phone and with screen readers.
 
 React Native 0.80 or later, with the new architecture and React 19.
 
@@ -62,14 +62,15 @@ With `tapToTurn`, a double tap does not zoom. The names of the buttons are `labe
 
 ## Props
 
-The names and the meaning are the ones of [the web](../../docs/options.md): `book`, `baseUrl`, `pageCount`, `pageAspectRatio`, `renderPage`, `initialPageIndex`, `spread`, `direction`, `cover`, `drag`, `tapToTurn`, `motion`, `controls`, `labels`, `onPageChange`, `onHotspotTap`, `onTurnStart`, `onTurnEnd` and `onError`. The ref has `pageIndex`, `next()`, `prev()` and `goTo(pageIndex)`, and the three accept `{ animate: false }`.
+The names and the meaning are the ones of [the web](../../docs/options.md): `book`, `baseUrl`, `pageCount`, `pageAspectRatio`, `renderPage`, `initialPageIndex`, `spread`, `direction`, `cover`, `drag`, `tapToTurn`, `motion`, `controls`, `labels`, `onPageChange`, `onHotspotTap`, `onTurnStart`, `onTurnEnd` and `onError`. The ref has `pageIndex`, `visiblePages`, `next()`, `prev()` and `goTo(pageIndex)`, and the three accept `{ animate: false }`.
 
 What is different:
 
 - Hotspots are included. A link to `#page` turns to that page and gives `href` as `null`. Any other link is for the app to open.
 - Zoom is included, with the `zoom` prop. There are no `plugins` and no `renderZoom`.
 - `baseUrl` has to be a complete address if the images of the book are relative.
-- `renderImage` draws the images with another component:
+- A page shows its number until its image arrives, and a button to try again if it fails. Its text is `labels.retry`.
+- `renderImage` draws the images with another component, that gets `source`, `style`, `onLoad` and `onError`:
 
 ```tsx
 <FlipBook book={book} style={{ flex: 1 }} renderImage={(image) => <ExpoImage {...image} />} />
@@ -77,7 +78,7 @@ What is different:
 
 ## Accessibility
 
-Screen readers find only the visible pages, with their text and their hotspots, and the buttons to turn and to zoom. The page number is adjustable: swipe up or down on it to turn. After a turn with a button or from the app, the new page number is announced. With `controls={false}`, add your own buttons, because dragging cannot be the only way to turn. With reduced motion, a turn is a short fade and the zoom does not glide.
+Screen readers find only the visible pages, each with its name, its text and its hotspots, and the buttons to turn and to zoom. While one is on, `spread="auto"` shows one page, because the phone decides in which order two are read. The page number is adjustable: swipe up or down on it to turn. After a turn with a button or from the app, the new page number is announced. With `controls={false}`, add your own buttons, because dragging cannot be the only way to turn. With reduced motion, a turn is a short fade and the zoom does not glide.
 
 ## Going back
 

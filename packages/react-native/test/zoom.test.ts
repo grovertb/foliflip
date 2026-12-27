@@ -233,6 +233,60 @@ describe('the enlarged book', () => {
     v.pan.onEnd({ x: 0, y: 0, velocityX: 900, velocityY: 0 }, true);
     expect([v.lens()[1], pending()]).toEqual([-261, 0]);
   });
+  it('counts two quick presses of a button as two, before the first frame too', () => {
+    for (const wait of [0, 0.05]) {
+      const v = open();
+      v.turn.actions.zoomStep(1);
+      play(wait);
+      v.turn.actions.zoomStep(1);
+      play(0.5);
+      expect(v.lens()[0]).toBe(4);
+      v.turn.actions.zoomStep(-1);
+      play(wait);
+      v.turn.actions.zoomStep(-1);
+      play(0.5);
+      expect(v.lens()).toEqual([1, 0, 0]);
+    }
+  });
+  it('can be cancelled before the first frame', () => {
+    const v = open();
+    v.turn.actions.zoomAt(100, 300);
+    v.turn.actions.zoomAt(100, 300);
+    play(0.5);
+    expect([v.lens(), v.told.scale]).toEqual([[1, 0, 0], 1]);
+    v.zoomIn(0);
+    v.turn.actions.zoomStep(1);
+    v.turn.actions.zoomStep(-1);
+    play(0.5);
+    expect(v.lens()).toEqual([1, 0, 0]);
+  });
+  it('gets to its size when a finger touches or moves the book on the way', () => {
+    const v = open();
+    v.turn.actions.zoomAt(100, 300);
+    play(0.05);
+    v.pan.onBegin({ x: 100, y: 100 });
+    v.pan.onFinalize({}, false);
+    play(0.5);
+    expect([v.lens()[0], v.under(100, 300)[0]]).toEqual([2.5, 100]);
+    v.turn.actions.zoomStep(1);
+    play(0.05);
+    v.pan.onBegin({ x: 200, y: 300 });
+    v.pan.onStart({ x: 190, y: 300 });
+    v.pan.onUpdate({ x: 170, y: 300 });
+    v.pan.onEnd({ x: 170, y: 300, velocityX: 0, velocityY: 0 }, true);
+    v.pan.onFinalize({}, true);
+    play(0.5);
+    expect(v.lens()[0]).toBe(4);
+    // A pinch does choose the size.
+    v.turn.actions.zoomStep(-1);
+    play(0.05);
+    const half = v.turn.lens.value[0];
+    v.pinch.onStart(v.two(1, 150));
+    v.pinch.onUpdate(v.two(0.9, 150));
+    v.pinch.onFinalize({}, true);
+    play(0.5);
+    expect(v.turn.lens.value[0]).toBeCloseTo(half * 0.9);
+  });
   it('does nothing before it has room', () => {
     const v = open({ ...page, W: 0, H: 0 }, { width: 0, height: 0 });
     v.turn.actions.zoomStep(1);

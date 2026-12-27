@@ -13,12 +13,16 @@ export const Platform = { OS: 'android' };
 export const said: string[] = [];
 /** The setting of the phone, that can change while the app is open. */
 export const calm = { now: false, listeners: new Set<(on: boolean) => void>() };
+/** Whether a screen reader is on. */
+export const reader = { now: false, listeners: new Set<(on: boolean) => void>() };
 export const AccessibilityInfo = {
   announceForAccessibility: (text: string) => void said.push(text),
   isReduceMotionEnabled: () => Promise.resolve(calm.now),
-  addEventListener: (_name: string, run: (on: boolean) => void) => {
-    calm.listeners.add(run);
-    return { remove: () => calm.listeners.delete(run) };
+  isScreenReaderEnabled: () => Promise.resolve(reader.now),
+  addEventListener: (name: string, run: (on: boolean) => void) => {
+    const { listeners } = name === 'screenReaderChanged' ? reader : calm;
+    listeners.add(run);
+    return { remove: () => listeners.delete(run) };
   },
 };
 

@@ -82,19 +82,21 @@ export function useZoom({ layout, index, turning, calm }: State, on: ZoomEvents)
       requestAnimationFrame(tick);
     };
 
-    const scaleTo = (scale: number, x: number, y: number) => {
+    const scaleTo = (scale: number, x: number, y: number, from?: Lens) => {
       'worklet';
       if (!layout.value.W) return;
       grip.value = null; // the fingers that are down no longer count
-      glide(around(lens.value, x, y, scale), GLIDE);
+      // Not a default value: old plugins of Worklets read those before what they capture.
+      glide(around(from ?? lens.value, x, y, scale), GLIDE);
     };
     const step = (way: 1 | -1) => {
       'worklet';
-      scaleTo(stepScale(lens.value[0], way), room.value.width / 2, room.value.height / 2);
+      // From where the book is going, so that two quick taps count as two.
+      scaleTo(stepScale(goal.value[0], way), room.value.width / 2, room.value.height / 2, grip.value ? lens.value : goal.value);
     };
     const toggle = (x: number, y: number) => {
       'worklet';
-      scaleTo(lens.value[0] > 1 ? 1 : DOUBLE, x, y);
+      scaleTo(goal.value[0] > 1 ? 1 : DOUBLE, x, y);
     };
 
     /** Another page is coming: back to the normal size. */
@@ -172,12 +174,14 @@ export function useZoom({ layout, index, turning, calm }: State, on: ZoomEvents)
       }
       grip.value = { ...g, x, y, before: lens.value };
       lens.value = follow(layout.value, pos(), room.value, lens.value, g, x, y, scale);
+      if (by === 'pinch') goal.value = lens.value;
     };
 
     const settle = (vx: number, vy: number) => {
       'worklet';
       grip.value = null;
-      const s = lens.value[0];
+      // One finger never changes the scale: if it stopped the book on its way to one, that one still comes.
+      const s = goal.value[0];
       const [scale, x, y] = around(lens.value, room.value.width / 2, room.value.height / 2, s < 1.05 ? 1 : between(s, 1, MAX));
       const flung = !calm.value && (vx !== 0 || vy !== 0);
       glide(flung ? [scale, x + vx * INERTIA, y + vy * INERTIA] : [scale, x, y], flung ? 0.42 : GLIDE);
@@ -192,7 +196,8 @@ export function useZoom({ layout, index, turning, calm }: State, on: ZoomEvents)
     /** The finger left without moving the book: what it stopped goes on to a good place. */
     const untouch = () => {
       'worklet';
-      if (run.value === touched.value) settle(0, 0);
+      if (run.value === touched.value && lens.value[0] !== goal.value[0]) glide(goal.value, GLIDE);
+      else if (run.value === touched.value) settle(0, 0);
       else leave('pan', 0, 0);
     };
 

@@ -23,6 +23,8 @@ export interface Roles {
 
 // Each side stays free for the back gesture of Android.
 const MARGIN_X = 48;
+// Two pages open from the same width as on the web, that has half of that margin.
+const WIDE = 700 - 24;
 const MARGIN_Y = 16;
 
 /** Size of a page inside a box, and whether two of them fit side by side. */
@@ -30,7 +32,7 @@ export function pageSize(width: number, height: number, ratio: number, spread: '
   const w = width - MARGIN_X;
   const h = height - MARGIN_Y;
   if (w <= 0 || h <= 0) return { W: 0, H: 0, double: false };
-  const double = spread === 'double' || (spread === 'auto' && w >= 700 && w / h > ratio * 1.35);
+  const double = spread === 'double' || (spread === 'auto' && w >= WIDE && (w + 24) / h > ratio * 1.35);
   const W = Math.max(1, Math.floor(Math.min(w / (double ? 2 : 1), h * ratio)));
   return { W, H: Math.max(1, Math.round(W / ratio)), double };
 }

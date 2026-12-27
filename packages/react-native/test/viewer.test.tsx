@@ -1,8 +1,8 @@
-import { createRef, useState } from 'react';
+import { createRef, useEffect, useState } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FlipBook, type Book, type FlipBookController, type FlipBookProps } from '../src/index.tsx';
-import { calm, pending, Platform, play, said } from './native.tsx';
+import { calm, pending, Platform, play, reader, said } from './native.tsx';
 
 beforeAll(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -44,7 +44,7 @@ function open(props: FlipBookProps, width = 348) {
     press: (label: string) => act(() => by(label).props.onPress()),
     wait: () => act(() => play(1.2)),
     update: (more: FlipBookProps) => act(() => tree.update(<FlipBook ref={ref} {...all} {...more} />)),
-    texts: () => tree.root.findAll((n) => is(n, 'Text')).map((n) => n.children.join('')),
+    texts: () => tree.root.findAll((n) => is(n, 'Text')).map((n) => n.children.join('')).filter((text) => text.startsWith('Page')),
   };
 }
 const live = (extra: FlipBookProps = {}): FlipBookProps => ({ pageCount: 300, renderPage: (i) => <b>{`#${i}`}</b>, ...extra });
@@ -145,6 +145,186 @@ describe('FlipBook', () => {
     const v = open(live({ initialPageIndex: 3 }), 1200);
     const shown = v.tree.root.findAll((n) => is(n, 'Animated.View') && n.props.importantForAccessibility === 'auto');
     expect(shown.flatMap((n) => n.findAll((c) => is(c, 'b'))).map((n) => n.children[0])).toEqual(['#3', '#4']);
+  });
+  it('names every page before what it holds, in reading order', () => {
+    const v = open(live({ initialPageIndex: 3, spread: 'double', direction: 'rtl' }), 1200);
+    const shown = v.tree.root.findAll((n) => is(n, 'Animated.View') && n.props.importantForAccessibility === 'auto');
+    const read = shown.flatMap((n) => n.findAll((c) => is(c, 'b') || (is(c, 'View') && c.props.accessible))).map((n) => n.props.accessibilityLabel ?? n.children[0]);
+    expect(read).toEqual(['Page 4 of 300', '#3', 'Page 5 of 300', '#4']);
+  });
+  it('shows one page while a screen reader is on, unless the app wants two', async () => {
+    reader.listeners.clear();
+    reader.now = true;
+    const v = open(live({ initialPageIndex: 3 }), 1200);
+    await act(async () => {});
+    reader.now = false;
+    expect([v.texts(), v.ref.current!.visiblePages]).toEqual([['Page 4 of 300'], [3]]);
+    v.update({ spread: 'double' });
+    expect(v.texts()).toEqual(['Pages 4 and 5 of 300']);
+    v.update({ spread: 'auto' });
+    act(() => reader.listeners.forEach((tell) => tell(false)));
+    expect(v.ref.current!.visiblePages).toEqual([3, 4]);
+    act(() => v.tree.unmount());
+    expect(reader.listeners.size).toBe(0);
+  });
+  describe('with a bad network', () => {
+    const images = (v: ReturnType<typeof open>, page: number) => v.tree.root.findAll((n) => is(n, 'Image') && n.props.source.uri.startsWith(`${page}-`)).map((n) => n.props);
+    const buttons = (v: ReturnType<typeof open>) => v.tree.root.findAll((n) => is(n, 'Text') && n.children[0] === 'Try again').length;
+    const numbers = (v: ReturnType<typeof open>) => v.tree.root.findAll((n) => is(n, 'Text') && n.props.style.fontSize === 28).map((n) => n.children[0]);
+    const again = (v: ReturnType<typeof open>) => act(() => v.tree.root.find((n) => is(n, 'Pressable') && n.findAll((c) => c.children[0] === 'Try again').length > 0).props.onPress());
+
+    it('shows the number of the page until an image arrives', () => {
+      const v = open({ book });
+      expect(numbers(v)).toEqual(['1', '2']);
+      act(() => images(v, 1)[0]!.onLoad());
+      expect([numbers(v), buttons(v)]).toEqual([['2'], 0]);
+    });
+    it('gives a button to try again, and tells the app every time', () => {
+      const onError = vi.fn();
+      const v = open({ book, onError });
+      act(() => images(v, 1)[0]!.onError());
+      expect(buttons(v)).toBe(0); // the good one may still come
+      act(() => images(v, 1)[1]!.onError());
+      expect([buttons(v), numbers(v)]).toEqual([1, ['1', '2']]);
+      again(v);
+      expect(buttons(v)).toBe(0);
+      act(() => images(v, 1)[1]!.onError());
+      expect([buttons(v), onError.mock.calls.length]).toEqual([1, 3]);
+      again(v);
+      act(() => images(v, 1)[1]!.onLoad());
+      expect([buttons(v), numbers(v)]).toEqual([0, ['2']]);
+    });
+    it('gives the button also if the small image fails after the good one', () => {
+      const v = open({ book, onError: () => {} });
+      act(() => images(v, 1)[1]!.onError());
+      act(() => images(v, 1)[0]!.onError());
+      expect(buttons(v)).toBe(1);
+      again(v);
+      expect(buttons(v)).toBe(0);
+    });
+    it('keeps the button if the image for zoom fails too', () => {
+      const v = open({ book, onError: () => {} });
+      v.press('Zoom in');
+      v.wait();
+      act(() => images(v, 1)[1]!.onError());
+      act(() => images(v, 1)[2]!.onError());
+      expect(buttons(v)).toBe(1);
+    });
+    it('asks again for all of them, also the one for zoom', () => {
+      const asked: string[] = [];
+      const Probe = ({ uri }: { uri: string }) => {
+        useEffect(() => void asked.push(uri.split('/').pop()!), []);
+        return null;
+      };
+      const calls = new Map<string, () => void>();
+      const v = open({ book, onError: () => {}, renderImage: ({ source, onError }) => (calls.set(source.uri, onError), <Probe uri={source.uri} />) });
+      v.press('Zoom in');
+      v.wait();
+      const mine = asked.filter((name) => name.startsWith('1-'));
+      expect(mine).toHaveLength(3);
+      for (const name of mine.slice(1)) act(() => [...calls].find(([uri]) => uri.endsWith(name))![1]());
+      asked.length = 0;
+      again(v);
+      expect(asked.sort()).toEqual(mine.sort());
+    });
+    it('has no button when only the image for zoom fails', () => {
+      const v = open({ book, onError: () => {} });
+      v.press('Zoom in');
+      v.wait();
+      act(() => images(v, 1)[2]!.onError());
+      expect(buttons(v)).toBe(0);
+    });
+    it('tries again by itself in any order of failure', () => {
+      const v = open({ book, onError: () => {} });
+      act(() => images(v, 2)[1]!.onError());
+      act(() => images(v, 2)[0]!.onError());
+      expect(buttons(v)).toBe(1); // under the open page
+      v.press('Next page');
+      v.wait();
+      expect(buttons(v)).toBe(0);
+    });
+    it('tries again by itself when the reader gets to a page that failed before', () => {
+      const v = open({ book, onError: () => {} });
+      act(() => images(v, 2)[1]!.onError());
+      expect(buttons(v)).toBe(1); // under the open page
+      v.press('Next page');
+      v.wait();
+      expect(buttons(v)).toBe(0);
+      act(() => images(v, 2)[1]!.onError());
+      expect(buttons(v)).toBe(1);
+    });
+    it('forgets it with another book', () => {
+      const v = open({ book, onError: () => {} });
+      act(() => images(v, 1)[1]!.onError());
+      v.update({ book, baseUrl: 'https://a.pe/' });
+      expect(buttons(v)).toBe(0);
+    });
+  });
+  describe('short and long books', () => {
+    it('is empty without pages, and its methods do nothing', () => {
+      const v = open(live({ pageCount: 0 }), 1200);
+      act(() => v.ref.current!.next());
+      act(() => v.ref.current!.prev());
+      v.wait();
+      expect([mounted(v.tree), v.texts(), v.ref.current!.visiblePages, v.log]).toEqual([[], [], [], []]);
+    });
+    it('stays on the only page', () => {
+      for (const width of [348, 1200]) {
+        const v = open(live({ pageCount: 1 }), width);
+        v.press('Next page');
+        v.press('Previous page');
+        act(() => v.ref.current!.goTo(9));
+        v.wait();
+        expect([mounted(v.tree), v.texts(), v.log]).toEqual([[0], ['Page 1 of 1'], []]);
+      }
+    });
+    it('turns the only sheet of two pages', () => {
+      for (const [width, cover, seen] of [[348, true, [1]], [1200, true, [1]], [1200, false, [0, 1]]] as const) {
+        const v = open(live({ pageCount: 2, cover }), width);
+        v.press('Next page');
+        v.wait();
+        v.press('Next page');
+        v.wait();
+        expect([mounted(v.tree), v.ref.current!.visiblePages]).toEqual([[0, 1], seen]);
+      }
+    });
+    it('goes through 500 pages with 6 mounted at most', () => {
+      for (const [width, most] of [[348, 3], [1200, 6]] as const) {
+        const v = open(live({ pageCount: 500 }), width);
+        let top = 0;
+        const count = () => (top = Math.max(top, mounted(v.tree).length));
+        for (const page of [499, 0, 250, 251, 252, 253, 100, 101]) {
+          act(() => v.ref.current!.goTo(page));
+          count();
+          act(() => play(0.3));
+          count();
+          v.wait();
+          count();
+          expect(v.ref.current!.visiblePages).toContain(page);
+        }
+        expect(top).toBe(most);
+      }
+    });
+  });
+  it('takes another book while it is open, also in the middle of a turn', () => {
+    const v = open({ book, initialPageIndex: 9 });
+    v.press('Next page');
+    act(() => play(0.2));
+    v.update({ book: { ...book, title: 'Paints', pages: book.pages.slice(0, 3).map((it) => ({ ...it, hotspots: undefined })) } });
+    v.wait();
+    expect([v.ref.current!.pageIndex, v.texts(), pending()]).toEqual([2, ['Page 3 of 3'], 0]);
+    v.press('Previous page');
+    v.wait();
+    expect(v.texts()).toEqual(['Page 2 of 3']);
+    v.update({ book: undefined });
+    expect(v.texts()).toEqual([]);
+    v.update({ book });
+    expect(v.texts()).toEqual(['Page 2 of 12']);
+  });
+  it('gives goTo to the pages, for their links', () => {
+    const v = open(live({ renderPage: (i, { goTo }) => <u onClick={() => goTo(7, { animate: false })}>{i}</u> }));
+    act(() => v.tree.root.findAll((n) => is(n, 'u'))[0]!.props.onClick());
+    expect(v.ref.current!.pageIndex).toBe(7);
   });
   it('enlarges with the buttons, that say when they reach their limit', () => {
     const v = open(live({ labels: { zoomIn: 'Acercar' } }));
@@ -263,7 +443,7 @@ describe('FlipBook', () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(() => open({ pageCount: 1.5 })).toThrow(RangeError);
     expect(() => open({ pageCount: 2, pageAspectRatio: 0 })).toThrow(RangeError);
-    expect(() => open({ book: { ...book, format: 2 } })).toThrow('newer version');
+    expect(() => open({ book: { ...book, format: 2 as 1 } })).toThrow('newer version');
     quiet.mockRestore();
   });
 });
