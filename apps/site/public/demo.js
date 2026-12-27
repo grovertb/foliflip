@@ -9,7 +9,7 @@ const say = (text) => ($('#message').textContent = text);
 const place = $('#viewer');
 const common = {
   plugins: [zoom()],
-  labels: { previous: t.prev, next: t.next, zoomIn: t.zoomIn, zoomOut: t.zoomOut, pages: (n, total) => (n.length > 1 ? fill(t.pair, { a: n[0], b: n[1], t: total }) : fill(t.single, { n: n[0], t: total })) },
+  labels: { previous: t.prev, next: t.next, zoomIn: t.zoomIn, zoomOut: t.zoomOut, retry: t.retry, pages: (n, total) => (n.length > 1 ? fill(t.pair, { a: n[0], b: n[1], t: total }) : fill(t.single, { n: n[0], t: total })) },
   onError: (e) => (console.error(e.error), say(fill(t.page, { n: e.pageIndex + 1 }))),
 };
 

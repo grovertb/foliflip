@@ -26,6 +26,7 @@ createFlipBook(document.querySelector<HTMLElement>('#visor')!, {
     next: 'Página siguiente',
     zoomIn: 'Acercar',
     zoomOut: 'Alejar',
+    retry: 'Reintentar',
     pages: (n, total) => (n.length > 1 ? `Páginas ${n[0]} y ${n[1]} de ${total}` : `Página ${n[0]} de ${total}`),
   },
 });
@@ -44,6 +45,7 @@ Arrastra una esquina, o usa los botones o las flechas. Desde unos 725 px de anch
 
 - En el código las páginas empiezan en 0; en los textos, en 1.
 - Solo existen las páginas abiertas y sus vecinas. Lo que una página deba recordar va fuera de ella.
+- Si una página no carga, muestra su número y un botón para reintentar. También lo intenta sola cuando el lector llega a ella o vuelve la conexión.
 - Al quitar el contenedor, llama a `destroy()` en lo que devuelve `createFlipBook`.
 
 También en español: [recetas](recetas.md), [React Native](react-native.md), [Flutter](flutter.md), y cómo migrar desde [page-flip](migrar-desde-page-flip.md) o [react-pageflip](migrar-desde-react-pageflip.md). El resto de la documentación está [en inglés](../README.md).

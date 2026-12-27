@@ -106,6 +106,8 @@ export interface Labels {
   next: string;
   /** Page numbers start at 1. Gets one number, or two when a pair is visible. */
   pages: (numbers: number[], total: number) => string;
+  /** Button of a page that could not be shown. Default: "Try again". */
+  retry: string;
   /** Buttons of the zoom plugin. */
   zoomIn: string;
   zoomOut: string;

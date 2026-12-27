@@ -27,7 +27,7 @@ Give a `book`, or `pageCount` with `renderPage`.
 | `cover` | What the book says, or `true` | The first page stands alone |
 | `direction` | What the book says, or `'ltr'` | `'rtl'` for Arabic, Hebrew or manga |
 | `controls` | `true` | Buttons and page number |
-| `labels` | English | [Texts](accessibility.md#what-is-up-to-you) |
+| `labels` | English | [Texts](accessibility.md#what-is-up-to-you): `book`, `previous`, `next`, `zoomIn`, `zoomOut`, `retry` and `pages` |
 
 ## Movement
 
@@ -61,6 +61,12 @@ An element with `data-no-turn` keeps the drag and the arrow keys for itself, suc
 | `onTurnEnd` | `pageIndex`, and `completed`, false when the sheet went back |
 | `onHotspotTap` | `hotspot`, `pageIndex`, `href`, `preventDefault()` |
 | `onError` | `error`, `pageIndex`. Without it, errors go to the console |
+
+## Pages that fail
+
+An empty page shows its number while its image, its PDF or the promise of `renderPage` takes long. If it fails, `onError` is called and the page has a button to try again, with the text of `labels.retry`. It asks for everything that failed. The button is under the number. If the small image or part of the page is in sight, it is at the bottom edge, and it covers what is there, also hotspots: the keyboard still gets to them.
+
+It also tries by itself when the reader gets to that page, and when the connection comes back. With `renderPage`, to try again is to call it again with a new element.
 
 ## Styles
 

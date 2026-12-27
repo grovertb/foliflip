@@ -71,6 +71,16 @@ test('axe finds nothing in two pages, right to left and without buttons', async 
   await check(page);
 });
 
+test('axe finds nothing in pages that failed', async ({ page }) => {
+  await open(page, 'book', '{ initialPageIndex: 1 }', { width: 1200, height: 800 });
+  await page.route('**/*.svg', (route) => route.abort());
+  await page.evaluate((book) => (window as any).viewer.update({ book, onError() {} }), { ...book, title: 'Lost' });
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(2);
+  // The number is seen a little later.
+  await expect(page.locator('.ff-page:not([inert]) > .ff-number').first()).toHaveCSS('opacity', '0.7');
+  await check(page);
+});
+
 test('axe finds nothing while the sheet is in the air', async ({ page }) => {
   await open(page, 'book', "{ motion: 'full' }");
   await page.mouse.move(370, 400);
