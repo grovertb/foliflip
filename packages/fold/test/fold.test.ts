@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { constrain, fold, spring, type Fold } from '../src/index.ts';
+import { constrain } from '../src/constrain.ts';
+import { fold, spring, type Fold } from '../src/index.ts';
 
 const RUNS = 50_000;
 const area = (p: number[]) => {

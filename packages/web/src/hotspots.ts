@@ -9,7 +9,7 @@ export interface HotspotsOptions {
 export function hotspots({ target = '_self' }: HotspotsOptions = {}): FlipBookPlugin {
   return {
     name: 'hotspots',
-    renderPage({ page, pageIndex, element, signal, resolve, goTo, tap }) {
+    renderPage({ page, pageIndex, element, signal, resolve, goToId, tap }) {
       for (const hotspot of page.hotspots ?? []) {
         const { href, label, x, y, w, h } = hotspot;
         const jump = href?.[0] === '#' ? href.slice(1) : null;
@@ -44,7 +44,7 @@ export function hotspots({ target = '_self' }: HotspotsOptions = {}): FlipBookPl
             },
           });
           // The app may have changed the book.
-          if (open && jump !== null && !signal.aborted) goTo(jump);
+          if (open && jump !== null && !signal.aborted) goToId(jump);
         }, { signal });
         element.append(el);
       }

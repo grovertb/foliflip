@@ -24,6 +24,8 @@ export function Catalogue() {
 }
 ```
 
+The ref has `next()`, `prev()`, `goTo()`, `pageIndex` and `visiblePages`. A page can also turn to another one: `renderPage={(i, { goTo }) => <button onClick={() => goTo(4)}>See page 5</button>}`.
+
 Pages can use state and context. Those far from the open one are unmounted, so keep what must survive, such as an order, above `FlipBook`.
 
 ## A book from a JSON file
@@ -40,6 +42,8 @@ export const Shop = ({ book, add }: { book?: Book; add: (data: unknown) => void 
 ```
 
 Keep the same `book` object between renders: a new one loads its images again and drops the sheet that is turning. Create it outside the component, or with `useMemo`. It can be `undefined` while it loads. `plugins` is only read when the viewer is created.
+
+A bad book throws a `BookError`, that an error boundary catches. To check it before, call `parseBook`, that is exported here too. In a server component, import both from `foliflip`.
 
 ## A PDF
 

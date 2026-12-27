@@ -1,33 +1,31 @@
 'use client';
 
 import {
-  forwardRef, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useReducer, useRef, useSyncExternalStore,
+  forwardRef, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useReducer, useRef, useState, useSyncExternalStore,
   type CSSProperties, type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { createFlipBook, parseBook, resolveUrl, type Book, type FlipBook as Viewer, type FlipBookOptions, type TurnOptions } from 'foliflip';
+import {
+  createFlipBook, parseBook, resolveUrl, type Book, type FlipBookBaseOptions, type FlipBookController as Viewer, type RenderContext,
+} from 'foliflip';
+
+export { BookError, parseBook } from 'foliflip';
 
 export type {
   Book, BookImage, BookPage, FlipBookError, FlipBookPlugin, Hotspot, HotspotTap, Labels, PageChange, PageContext, RenderContext, TurnEnd, TurnOptions, TurnStart,
 } from 'foliflip';
 
-/** What a ref to the component gives. */
-export interface FlipBookController {
-  /** Last page asked for, from 0. Calls made before the viewer is ready are answered when it opens. */
-  readonly pageIndex: number;
-  next(options?: TurnOptions): void;
-  prev(options?: TurnOptions): void;
-  goTo(pageIndex: number, options?: TurnOptions): void;
-}
+/** What a ref to the component gives. Calls made before the viewer is ready are answered when it opens, and until then there are no visible pages. */
+export type FlipBookController = Omit<Viewer, 'update' | 'destroy'>;
 
 /** Pages drawn by something other than React, such as a PDF. */
-export type PageSource = Pick<FlipBookOptions, 'pageCount' | 'pageAspectRatio' | 'renderPage' | 'renderZoom'>;
+export type PageSource = Required<Pick<FlipBookBaseOptions, 'pageCount' | 'renderPage'>> & Pick<FlipBookBaseOptions, 'pageAspectRatio' | 'renderZoom'>;
 
-export interface FlipBookProps extends Omit<FlipBookOptions, 'renderPage' | 'renderZoom'> {
+export interface FlipBookProps extends Omit<FlipBookBaseOptions, 'renderPage' | 'renderZoom'> {
   /** What `openPdf` gives as `source`. It takes the place of pageCount, pageAspectRatio and renderPage. */
   source?: PageSource;
-  /** Content of a page. Pages far from the open one are unmounted and lose their state. */
-  renderPage?: (pageIndex: number) => ReactNode;
+  /** Content of a page. Pages far from the open one are unmounted and lose their state. `goTo` is for the links to other pages. */
+  renderPage?: (pageIndex: number, context: Pick<RenderContext, 'goTo'>) => ReactNode;
   className?: string;
   /** The box needs a height, here or in your stylesheet. */
   style?: CSSProperties;
@@ -72,7 +70,7 @@ export const FlipBook = forwardRef<FlipBookController, FlipBookProps>(function F
   });
 
   /** Gives React an element to fill. */
-  const fill = useRef<NonNullable<FlipBookOptions['renderPage']>>((i, element, { signal }) => {
+  const fill = useRef<NonNullable<FlipBookBaseOptions['renderPage']>>((i, element, { signal }) => {
     let slot = slots.current.get(i);
     if (!slot) {
       slot = element.ownerDocument.createElement('div');
@@ -93,10 +91,12 @@ export const FlipBook = forwardRef<FlipBookController, FlipBookProps>(function F
   function create(container: HTMLElement) {
     // Hidden by React and shown again, the book comes back as it was; the effect below brings it up to date.
     const now = isReady(latest.current) ? latest.current : props;
-    const options: FlipBookOptions = { initialPageIndex: lastPage.current ?? now.initialPageIndex, plugins: now.plugins };
+    const options: FlipBookBaseOptions = { initialPageIndex: lastPage.current ?? now.initialPageIndex, plugins: now.plugins };
     for (const key of VALUES) (options as Record<string, unknown>)[key] = now[key];
     const book = createFlipBook(container, {
       ...options,
+      // Without them there is a book: isReady() saw it.
+      pageCount: now.pageCount!,
       ...pagesOf(now),
       onPageChange: (e) => latest.current.onPageChange?.(e),
       onHotspotTap: (e) => latest.current.onHotspotTap?.(e),
@@ -136,31 +136,36 @@ export const FlipBook = forwardRef<FlipBookController, FlipBookProps>(function F
     if (Object.keys(patch).length) viewer.current?.update(patch);
   });
 
-  useImperativeHandle(ref, () => {
+  const [api] = useState(() => {
     const call = (go: (v: Viewer) => void, later: (v: Viewer) => void) => (viewer.current ? go(viewer.current) : void waiting.current.push(later));
     const still = { animate: false };
-    return {
+    const controller: FlipBookController = {
       get pageIndex() {
         return viewer.current?.pageIndex ?? lastPage.current ?? latest.current.initialPageIndex ?? 0;
+      },
+      get visiblePages() {
+        return viewer.current?.visiblePages ?? [];
       },
       next: (o) => call((v) => v.next(o), (v) => v.next(still)),
       prev: (o) => call((v) => v.prev(o), (v) => v.prev(still)),
       goTo: (i, o) => call((v) => v.goTo(i, o), (v) => v.goTo(i, still)),
     };
-  }, []);
+    return { controller, context: { goTo: controller.goTo } };
+  });
+  useImperativeHandle(ref, () => api.controller, []);
 
   return (
     <div className={className} style={style}>
       {live && isReady(props) && <Start key="start" create={create} />}
       {live
-        ? !props.book && !source && [...slots.current].filter(([i]) => i < (props.pageCount ?? 0)).map(([i, element]) => createPortal(<Suspense fallback={null}>{renderPage?.(i)}</Suspense>, element, String(i)))
-        : <Pages {...props} />}
+        ? !props.book && !source && [...slots.current].filter(([i]) => i < (props.pageCount ?? 0)).map(([i, element]) => createPortal(<Suspense fallback={null}>{renderPage?.(i, api.context)}</Suspense>, element, String(i)))
+        : <Pages {...props} context={api.context} />}
     </div>
   );
 });
 
 /** All the pages in order, for search engines and for browsers without JavaScript. */
-function Pages({ book: raw, baseUrl, renderPage, pageCount = 0, pageAspectRatio = 0.7071 }: FlipBookProps) {
+function Pages({ book: raw, baseUrl, renderPage, pageCount = 0, pageAspectRatio = 0.7071, context }: FlipBookProps & { context: Pick<RenderContext, 'goTo'> }) {
   const book: Book | undefined = raw && parseBook(raw);
   const page = (i: number, ratio: number, content: ReactNode) => (
     <div key={i} style={{ position: 'relative', width: `min(100%, ${ratio * 100}cqh)`, aspectRatio: ratio, margin: '0 auto 16px', containerType: 'size' } as CSSProperties}>
@@ -185,7 +190,7 @@ function Pages({ book: raw, baseUrl, renderPage, pageCount = 0, pageAspectRatio 
               </>
             ));
           })
-        : Array.from({ length: pageCount }, (_, i) => page(i, pageAspectRatio, <Suspense fallback={null}>{renderPage?.(i)}</Suspense>))}
+        : Array.from({ length: pageCount }, (_, i) => page(i, pageAspectRatio, <Suspense fallback={null}>{renderPage?.(i, context)}</Suspense>))}
     </div>
   );
 }

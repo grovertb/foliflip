@@ -47,9 +47,12 @@ export async function show(element: HTMLElement, file: Blob | string) {
 |---|---|
 | `rendererSrc` | Draws the pages in a worker, so the sheet stays smooth. Without it they are drawn on the main thread. |
 | `links` | `false` leaves the links of the file out. |
-| `password` | When it is missing or wrong, `openPdf` fails with an error named `PasswordException`. |
+| `linkTarget` | `'_blank'` opens web links in another tab. Default: `'_self'`, the same one. |
+| `onLinkTap` | Is called with `href`, `pageIndex` and `preventDefault()` before a link leaves the book. |
+| `password` | For the files that need one. |
 | `signal` | Stops opening. Use it when a second file is chosen before the first one is ready. |
-| `onProgress` | Bytes read and total. |
+| `onProgress` | Bytes read and total. The total is `0` when the server does not say it. If it sends the file compressed, the total begins with the compressed size, and is `0` once more than that has come. |
+| `timeout` | Milliseconds without receiving anything of the file before it gives up. `0` or `Infinity` waits forever. Default: `30000`. |
 | `pdfjs` | The PDF.js module, for pages without a bundler. |
 
 Each page is drawn at the width of the screen, up to 2.4 pixels per point, and kept as an image. With the zoom plugin, only the enlarged page is drawn larger, at 2160 pixels or more.
@@ -58,45 +61,46 @@ The sheet has the proportions of the first page. Pages with others are centered 
 
 ## When a file does not open
 
-`openPdf` fails with an error. Its `name` says why, to show your own message:
+`openPdf` fails with a `PdfError`. Its `reason` is for your own message:
 
-| `name` | |
+| `reason` | |
 |---|---|
-| `PasswordException` | It needs a password, or the one given is wrong: `code` is 1 or 2. |
-| `InvalidPDFException` | It is not a PDF, it is cut or damaged, or it has no pages. |
-| `ResponseException` | The server did not give it: `status` has the code. |
-| `AbortError` | You stopped it with `signal`. |
-| `UnknownErrorException` | The connection was lost. |
+| `password-needed` | It has a password. Ask for it and open the file again. |
+| `password-wrong` | It is not that one. |
+| `invalid-file` | It is not a PDF, it is cut or damaged, or it has no pages. |
+| `server` | The server did not give it: `status` has the code, such as 404. |
+| `connection` | It could not be made, it was lost, or nothing arrived in the time of `timeout`. |
+| `old-browser` | PDF.js does not work in it. |
+| `unknown` | Anything else. Look first at `workerSrc`. |
 
-When the connection is lost halfway, or the server stops answering, there may be no error at all. Give it a time limit with `signal`, that starts again on every `onProgress`:
+`cause` has the error of PDF.js, to investigate. Its names and texts change with its versions.
 
 ```ts
-import { openPdf, type OpenPdfOptions } from '@foliflip/pdf';
+import { openPdf, PdfError, type OpenPdfOptions } from '@foliflip/pdf';
 
-export async function openWithLimit(url: string, options: OpenPdfOptions, seconds = 20) {
-  const stop = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const wait = () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => stop.abort(), seconds * 1000);
-  };
-  wait();
+export async function openOrAsk(file: Blob, options: OpenPdfOptions) {
   try {
-    return await openPdf(url, { ...options, signal: stop.signal, onProgress: wait });
-  } finally {
-    clearTimeout(timer);
+    return await openPdf(file, options);
+  } catch (error) {
+    if (!(error instanceof PdfError)) throw error;
+    if (!error.reason.startsWith('password')) return alert('That file could not be opened.');
+    const password = prompt(error.reason === 'password-wrong' ? 'Try another password' : 'Password');
+    return password ? openPdf(file, { ...options, password }) : undefined;
   }
 }
 ```
+
+If you stop it with `signal`, it fails with the reason of the signal, as `fetch` does: an `AbortError`, that is not a `PdfError`.
 
 A file that lost a page opens with the ones before it. The lost one is the last, it is empty, and `onError` of the viewer is called with its `pageIndex`.
 
 ## Links
 
-The links of the file work, also with the keyboard, with zoom and for screen readers. There is nothing to add: `hotspots()` is not needed, and `onHotspotTap` is not called for them.
+The links of the file work, also with the keyboard, with zoom and for screen readers. There is nothing to add: `hotspots()` is not needed. To count them or to stop one, use `onLinkTap`: `onHotspotTap` is only for books.
 
 - The ones to a page of the same file, as in an index, turn to it.
-- `http` and `https` open in another tab, that cannot reach yours. `mailto` and `tel` open their app. Any other address is left out.
+- `http` and `https` open in the same tab, as any link. With `linkTarget: '_blank'` they open in another one, that cannot reach yours. Use it when people choose a file from their device: if they leave the page, they have to choose it again.
+- `mailto` and `tel` open their app. Any other address is left out.
 - Buttons made with JavaScript, attached files and actions such as "next page" are left out too.
 
 The name of a link is its description in the file, or the words under it. Without them, it is the address, or `#5` for page 5: ask whoever makes the PDF for descriptions where a picture is a link.
@@ -105,6 +109,6 @@ If you call `source.renderPage` from your own function, pass on the third argume
 
 ## Browsers
 
-Chrome 125, Safari 18 and Firefox 126, or later. In older ones `openPdf` fails with a message that says so.
+Chrome 125, Safari 18 and Firefox 126, or later. In older ones `openPdf` fails with the reason `old-browser`.
 
 The words of each page are there for screen readers, unseen. A scanned PDF has none: say what it shows somewhere else.

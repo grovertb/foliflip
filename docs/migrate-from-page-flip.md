@@ -83,6 +83,7 @@ Each `src` is a relative path or an `https://` address, with `%20` for the space
 | `turnToNextPage()`, `turnToPrevPage()`, `turnToPage(n)` | The same, with `{ animate: false }` |
 | `getCurrentPageIndex()` | `pageIndex` |
 | `getOrientation()` | `visiblePages.length`: 2 when a pair is open |
+| A link in a page to another one | `goTo` of `renderPage(i, element, { goTo })` |
 | `getPageCount()`, `getBoundsRect()` | None: you know the count, and `getBoundingClientRect()` gives the box |
 | `destroy()` | `destroy()`. Your container stays in the page |
 

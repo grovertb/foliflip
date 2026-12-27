@@ -111,6 +111,19 @@ export function Early() {
   );
 }
 
+/** A page with a link to another one. */
+export function Links() {
+  const book = useRef<FlipBookController>(null);
+  const [now, setNow] = useState('');
+  return (
+    <>
+      <button onClick={() => setNow(`${book.current!.pageIndex}: ${book.current!.visiblePages}`)}>What is open</button>
+      <output id="open">{now}</output>
+      <FlipBook ref={book} style={style} spread="double" pageCount={8} renderPage={(i, { goTo }) => <button onClick={() => goTo(3)}>{i ? `Page ${i + 1}` : 'To page 4'}</button>} />
+    </>
+  );
+}
+
 /** Pages drawn without React, that change for others and then for React pages. */
 export function Source() {
   const make = (name: string, pageCount: number): PageSource => ({ pageCount, pageAspectRatio: 1, renderPage: (i, element) => void (element.textContent = `${name} ${i + 1}`) });

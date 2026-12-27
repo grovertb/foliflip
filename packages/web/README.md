@@ -33,7 +33,7 @@ The container needs a height of its own. Only the current pages and their neighb
 
 Add `data-no-turn` to an element that needs the drag for itself, such as a slider or a map.
 
-Colours: `--ff-paper` for the sheet, `--ff-ink` for its text and `--ff-focus` for the focus ring.
+Colours: `--ff-paper` for the sheet, `--ff-ink` for its text and `--ff-focus` for the focus ring. The [public classes](https://github.com/grovertb/foliflip/blob/main/docs/options.md#styles) are in the documentation; the others can change.
 
 Every option is documented in the types. Browsers: Chrome 102, Safari 15.5, Firefox 112 or later.
 

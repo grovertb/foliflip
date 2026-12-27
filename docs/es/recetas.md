@@ -32,7 +32,7 @@ npm install foliflip
 
 ```vue
 <script setup lang="ts">
-import { createFlipBook, type FlipBook } from 'foliflip';
+import { createFlipBook, type FlipBookController } from 'foliflip';
 import 'foliflip/style.css';
 import { onBeforeUnmount, onMounted, shallowReactive, useTemplateRef, watch } from 'vue';
 
@@ -42,7 +42,7 @@ defineSlots<{ default(props: { pageIndex: number }): unknown }>();
 
 const box = useTemplateRef<HTMLElement>('box');
 const pages = shallowReactive(new Map<number, HTMLElement>());
-let viewer: FlipBook | undefined;
+let viewer: FlipBookController | undefined;
 
 onMounted(() => {
   viewer = createFlipBook(box.value!, {
@@ -119,7 +119,7 @@ npm install foliflip
 
 ```svelte
 <script lang="ts">
-  import { createFlipBook, type FlipBook } from 'foliflip';
+  import { createFlipBook, type FlipBookController } from 'foliflip';
   import 'foliflip/style.css';
   import { getAllContexts, mount, onMount, unmount, untrack, type Snippet } from 'svelte';
   import Sheet from './Sheet.svelte';
@@ -133,7 +133,7 @@ npm install foliflip
 
   const context = getAllContexts();
   let box: HTMLElement;
-  let viewer: FlipBook | undefined;
+  let viewer: FlipBookController | undefined;
 
   onMount(() => {
     viewer = createFlipBook(box, {
@@ -196,7 +196,7 @@ En `src/styles.css`:
 
 ```ts
 import { afterNextRender, Component, contentChild, DestroyRef, effect, ElementRef, inject, input, output, TemplateRef, viewChild, ViewContainerRef } from '@angular/core';
-import { createFlipBook, type FlipBook } from 'foliflip';
+import { createFlipBook, type FlipBookController } from 'foliflip';
 
 @Component({
   selector: 'app-flip-book',
@@ -209,7 +209,7 @@ export class FlipBookComponent {
   private readonly box = viewChild.required<ElementRef<HTMLElement>>('box');
   private readonly page = contentChild.required<TemplateRef<{ $implicit: number }>>(TemplateRef);
   private readonly views = inject(ViewContainerRef);
-  private viewer?: FlipBook;
+  private viewer?: FlipBookController;
 
   constructor() {
     afterNextRender(() => {
@@ -370,12 +370,12 @@ npm install --save-dev foliflip esbuild
 `viewer/viewer.ts` es lo que corre dentro del WebView:
 
 ```ts
-import { createFlipBook, type Book, type FlipBook } from 'foliflip';
+import { createFlipBook, type Book, type FlipBookController } from 'foliflip';
 import { hotspots } from 'foliflip/hotspots';
 import { zoom } from 'foliflip/zoom';
 import 'foliflip/style.css';
 
-let viewer: FlipBook | undefined;
+let viewer: FlipBookController | undefined;
 const app = (window as { ReactNativeWebView?: { postMessage(text: string): void } }).ReactNativeWebView;
 const tell = (message: object) => app?.postMessage(JSON.stringify(message));
 

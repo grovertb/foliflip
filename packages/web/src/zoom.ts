@@ -1,7 +1,7 @@
 import type { FlipBookPlugin } from './types.ts';
 
 export interface ZoomOptions {
-  /** Times the size of the page. Default: 4. */
+  /** Times the size of the page, 1 or more. Default: 4. */
   max?: number;
 }
 
@@ -13,6 +13,7 @@ type View = [scale: number, x: number, y: number];
 
 /** Pinch, double tap, buttons, keyboard and Ctrl with the wheel. */
 export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
+  if (!(max >= 1 && max < Infinity)) throw new RangeError('foliflip: max must be a number, 1 or more');
   return {
     name: 'zoom',
     setup(host) {
@@ -32,7 +33,7 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
       let frame = 0;
       let timer = 0;
       let swallow = false;
-      /** Where the lens is going, or where it rests. */
+      /** Where the lens is going, or where it rests. A glide follows it if it changes on the way. */
       let goal: View = [1, 0, 0];
       let shown = '';
       let flew = false;
@@ -90,9 +91,9 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
       function glide(scale: number, tx: number, ty: number, ms = 260) {
         stop();
         const from = [s, x, y] as const;
-        const to = (goal = [scale, ...bound(scale, tx, ty)]);
-        if (host.reduced() || from.every((v, i) => Math.abs(v - to[i]!) < 0.01)) {
-          place(...to);
+        goal = [scale, ...bound(scale, tx, ty)];
+        if (host.reduced() || from.every((v, i) => Math.abs(v - goal[i]!) < 0.01)) {
+          place(...goal);
           return rest();
         }
         let begun = 0;
@@ -100,14 +101,19 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
           begun ||= now;
           const u = Math.min(1, (now - begun) / ms);
           const k = 1 - (1 - u) ** 4;
-          place(from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k);
-          if (u === 1) rest();
-          else frame = win.requestAnimationFrame(step);
+          if (u === 1) {
+            frame = 0;
+            place(...goal);
+            return rest();
+          }
+          place(...(from.map((v, i) => v + (goal[i]! - v) * k) as View));
+          frame = win.requestAnimationFrame(step);
         };
         frame = win.requestAnimationFrame(step);
       }
       function stop() {
         win.cancelAnimationFrame(frame);
+        frame = 0;
         win.clearTimeout(timer);
       }
       /** Without its own layer, the browser draws the page again at the real size: sharp text. */
@@ -176,15 +182,17 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
         return img.decode();
       }
 
-      /** Moves at once, for wheels and trackpads: they already go little by little. */
+      /** Moves at once, for wheels and trackpads: they already go little by little. A glide goes on, to the new place. */
       const jump = (scale: number, tx: number, ty: number) => {
+        goal = [scale, ...bound(scale, tx, ty)];
+        if (frame) return;
         stop();
-        place(...(goal = [scale, ...bound(scale, tx, ty)]));
+        place(...goal);
         timer = win.setTimeout(rest, 150);
       };
       const scaleTo = (at: XY, scale: number) => jump(...around(at, between(scale, 1, max)));
-      const zoomOut = host.button('M5 12h14', () => to(s > DOUBLE ? DOUBLE : 1));
-      const zoomIn = host.button('M12 5v14M5 12h14', () => to(s < DOUBLE ? DOUBLE : max));
+      const zoomOut = host.button('M5 12h14', () => to(goal[0] > DOUBLE ? DOUBLE : 1));
+      const zoomIn = host.button('M12 5v14M5 12h14', () => to(goal[0] < DOUBLE ? DOUBLE : max));
       zoomOut.parentElement!.prepend(zoomOut);
       function buttons() {
         const { labels } = host.options();
@@ -306,8 +314,8 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
       stage.addEventListener('wheel', (e) => {
         if (fingers.size) return;
         // Without looking at deltaMode, Firefox gives pixels too.
-        if (e.ctrlKey) scaleTo(local(e), s * Math.exp(-between(e.deltaY, -25, 25) * 0.01));
-        else if (goal[0] > 1) jump(s, x - e.deltaX, y - e.deltaY);
+        if (e.ctrlKey) scaleTo(local(e), goal[0] * Math.exp(-between(e.deltaY, -25, 25) * 0.01));
+        else if (goal[0] > 1) jump(goal[0], goal[1] - e.deltaX, goal[2] - e.deltaY);
         else return;
         e.preventDefault();
       }, active);
@@ -328,9 +336,9 @@ export function zoom({ max = 4 }: ZoomOptions = {}): FlipBookPlugin {
         // Around what has the focus, so that it stays in sight.
         const el = e.target as Element;
         const at = book.contains(el) ? center(el) : undefined;
-        if (e.key === '+' || e.key === '=') to(s * 1.5, at);
-        else if (e.key === '-') to(s / 1.5, at);
-        else if (s > 1 && e.key === 'Escape') to(1);
+        if (e.key === '+' || e.key === '=') to(goal[0] * 1.5, at);
+        else if (e.key === '-') to(goal[0] / 1.5, at);
+        else if (Math.max(s, goal[0]) > 1 && e.key === 'Escape') to(1);
         else if (goal[0] > 1 && (dx || dy)) shove(middle(), dx * stage.clientWidth, dy * stage.clientHeight);
         else return;
         e.preventDefault();
