@@ -1,9 +1,11 @@
 name: React Native
 # Builds the example in an empty app, opens it on an iPhone simulator and on an Android emulator, and turns two pages.
+# The PDF package only goes on Android: its iPhone part has not been tried yet.
 on:
   pull_request:
     paths:
       - packages/react-native/**
+      - packages/react-native-pdf/**
       - packages/fold/**
       - examples/react-native/**
       - scripts/try-react-native.mjs
@@ -42,10 +44,16 @@ jobs:
           distribution: temurin
           java-version: 17
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @foliflip/fold --filter @foliflip/react-native build
-      - run: node scripts/try-react-native.mjs ${{ matrix.version }} "$RUNNER_TEMP/app"
+      - run: pnpm --filter @foliflip/fold --filter @foliflip/react-native --filter @foliflip/react-native-pdf build
+      - run: node scripts/try-react-native.mjs ${{ matrix.version }} "$RUNNER_TEMP/app" --pdf
       # First the code that the libraries generate: with React Native 0.80, CMake may look for it too soon.
       - run: ./gradlew generateCodegenArtifactsFromSchema --no-daemon && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
+        working-directory: ${{ runner.temp }}/app/android
+      # The same app again, with the example of live pages. Only its JavaScript changes.
+      - run: |
+          mv app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/pdf.apk"
+          cp "$GITHUB_WORKSPACE/examples/react-native/App.tsx" ../App.tsx
+          ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 --no-daemon
         working-directory: ${{ runner.temp }}/app/android
       - name: Install Maestro
         run: |
@@ -68,7 +76,11 @@ jobs:
           disable-animations: false
           working-directory: ${{ runner.temp }}/result
           script: |
-            adb install "$RUNNER_TEMP/app/android/app/build/outputs/apk/release/app-release.apk"
+            adb push "$GITHUB_WORKSPACE/packages/pdf/test/sample.pdf" /data/local/tmp/sample.pdf
+            adb shell chmod 644 /data/local/tmp/sample.pdf
+            adb install "$RUNNER_TEMP/pdf.apk"
+            maestro test --test-output-dir . --debug-output debug "$GITHUB_WORKSPACE/examples/react-native/pdf.yaml"
+            adb install -r "$RUNNER_TEMP/app/android/app/build/outputs/apk/release/app-release.apk"
             maestro test --test-output-dir . --debug-output debug "$GITHUB_WORKSPACE/examples/react-native/turn.yaml"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

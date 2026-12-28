@@ -59,10 +59,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: [3.38.1, 3.44.0] # the oldest one supported, and the one used every day
+        # The oldest version that each one supports, and the one used every day.
+        package: [flutter, flutter_pdf]
+        version: [3.44.0]
+        include:
+          - package: flutter
+            version: 3.38.1
+          - package: flutter_pdf
+            version: 3.41.0
     defaults:
       run:
-        working-directory: packages/flutter
+        working-directory: packages/${{ matrix.package }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,6 +79,9 @@ jobs:
           flutter-version: ${{ matrix.version }}
           cache: true
       - run: flutter pub get
+      # Each version formats in its own way.
+      - if: matrix.version == '3.44.0'
+        run: dart format --output=none --set-exit-if-changed .
       - run: flutter analyze
       - run: flutter test
 
