@@ -18,11 +18,13 @@ interface Props {
   retry: string;
   renderImage: FlipBookProps['renderImage'];
   onHotspot: (hotspot: Hotspot, pageIndex: number) => void;
+  /** The button to load the image again was pressed. */
+  onAgain: () => void;
   onError: (error: unknown, pageIndex: number) => void;
 }
 
 /** A page of a book made of images, with its hotspots. */
-export function BookPageView({ book, index, W, base, open, sharp, retry, renderImage, onHotspot, onError }: Props) {
+export function BookPageView({ book, index, W, base, open, sharp, retry, renderImage, onHotspot, onAgain, onError }: Props) {
   const page = book.pages[index]!;
   const { wide, tall } = fitPage(page, book.pages[0]!);
   // Above 2.4 pixels per point the eye gains nothing and the memory doubles.
@@ -95,7 +97,7 @@ export function BookPageView({ book, index, W, base, open, sharp, retry, renderI
           ]}
         />
       ))}
-      {failed && <Retry text={retry} onPress={again} />}
+      {failed && <Retry text={retry} onPress={() => { onAgain(); again(); }} />}
     </View>
   );
 }

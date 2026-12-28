@@ -2,7 +2,7 @@
 
 React Native component for FoliFlip, a flipbook viewer with a realistic page fold. No native code of its own: the turn runs on the UI thread with Reanimated, and React hears about it only when it starts and when it ends.
 
-> Early version, not on npm yet. Tried on two Android phones, at 60 and 120 Hz, with one and two pages, right to left and with zoom. It still has to be tried on an iPhone, on a slower phone and with screen readers.
+> Early version, not on npm yet. Tried on two Android phones, at 60 and 120 Hz, with one and two pages, right to left, with zoom and, on one of them, with TalkBack. It still has to be tried on an iPhone and on a slower phone.
 
 React Native 0.80 or later, with the new architecture and React 19.
 
@@ -79,7 +79,7 @@ What is different:
 
 ## Accessibility
 
-Screen readers find only the visible pages, each with its name, its text and its hotspots, and the buttons to turn and to zoom. While one is on, `spread="auto"` shows one page, because the phone decides in which order two are read. The page number is adjustable: swipe up or down on it to turn. After a turn with a button or from the app, the new page number is announced. With `controls={false}`, add your own buttons, because dragging cannot be the only way to turn. With reduced motion, a turn is a short fade and the zoom does not glide.
+Screen readers find only the visible pages, each with its name, its text and its hotspots, and the buttons to turn and to zoom. While one is on, `spread="auto"` shows one page, because two are too small for some. A link to another page takes the screen reader to the name of that page. The page number is adjustable: swipe up or down on it to turn. After a turn with a button or from the app, the new page number is announced. With `controls={false}`, add your own buttons, because dragging cannot be the only way to turn. With reduced motion, a turn is a short fade and the zoom does not glide.
 
 ## Going back
 

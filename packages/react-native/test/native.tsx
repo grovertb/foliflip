@@ -15,7 +15,10 @@ export const said: string[] = [];
 export const calm = { now: false, listeners: new Set<(on: boolean) => void>() };
 /** Whether a screen reader is on. */
 export const reader = { now: false, listeners: new Set<(on: boolean) => void>() };
+/** Where the focus of the screen reader was sent. */
+export const sent: unknown[] = [];
 export const AccessibilityInfo = {
+  sendAccessibilityEvent: (view: unknown, _event: 'focus') => void sent.push(view),
   announceForAccessibility: (text: string) => void said.push(text),
   isReduceMotionEnabled: () => Promise.resolve(calm.now),
   isScreenReaderEnabled: () => Promise.resolve(reader.now),

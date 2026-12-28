@@ -2,7 +2,7 @@ import { createRef, useEffect, useState } from 'react';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FlipBook, type Book, type FlipBookController, type FlipBookProps } from '../src/index.tsx';
-import { calm, pending, Platform, play, reader, said } from './native.tsx';
+import { calm, pending, Platform, play, reader, said, sent } from './native.tsx';
 
 beforeAll(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -34,8 +34,8 @@ function open(props: FlipBookProps, width = 348) {
   };
   let tree!: ReactTestRenderer;
   // The stage starts 10 points to the right and 20 down.
-  const createNodeMock = () => ({ measure: (tell: (...box: number[]) => void) => tell(0, 0, width, 700, 10, 20) });
-  act(() => void (tree = create(<FlipBook ref={ref} {...all} />, { createNodeMock })));
+  const createNodeMock = ({ props }: { props: { accessibilityLabel?: string } }) => ({ name: props.accessibilityLabel, measure: (tell: (...box: number[]) => void) => tell(0, 0, width, 700, 10, 20) });
+  act(() => void (tree = create(<FlipBook ref={ref} {...all} />, { createNodeMock: createNodeMock as never })));
   const resize = (width: number) => act(() => tree.root.findAll((n) => is(n, 'View') && n.props.onLayout)[0]!.props.onLayout({ nativeEvent: { layout: { width, height: 700 } } }));
   resize(width);
   const by = (label: string) => tree.root.find((n) => is(n, 'Pressable') && n.props.accessibilityLabel === label);
@@ -167,6 +167,67 @@ describe('FlipBook', () => {
     act(() => v.tree.unmount());
     expect(reader.listeners.size).toBe(0);
   });
+  it('makes the first of two pages the tallest, that Android reads first', () => {
+    for (const direction of ['ltr', 'rtl'] as const) {
+      for (const cover of [true, false]) {
+        const v = open(live({ initialPageIndex: 4, spread: 'double', direction, cover }), 1200);
+        const shown = v.tree.root.findAll((n) => is(n, 'Animated.View') && n.props.importantForAccessibility === 'auto');
+        const [first, second] = shown.map((n) => n.props.style[1].height);
+        expect(first - second).toBe(1);
+      }
+    }
+  });
+  it('sends the screen reader to the name of the page that a link leads to, and only then', () => {
+    const v = open({ book });
+    const region = () => v.tree.root.find((n) => is(n, 'View') && n.props.accessibilityRole === 'adjustable').props.accessibilityLiveRegion;
+    sent.length = 0;
+    v.press('Go to page 9');
+    expect(sent).toEqual([]);
+    v.wait();
+    expect(sent).toMatchObject([{ name: 'Page 9 of 12' }]);
+    // Its number is not told too, nor told again before the next one is there.
+    act(() => v.ref.current!.goTo(3));
+    expect(region()).toBe('none');
+    v.wait();
+    expect(region()).toBe('polite');
+    v.press('Next page');
+    v.wait();
+    act(() => v.ref.current!.goTo(3));
+    v.wait();
+    expect([sent.length, region()]).toEqual([1, 'polite']);
+  });
+  it('sends it to the page of the link when two are open, also if it was already there', () => {
+    let to = 4;
+    const v = open(live({ initialPageIndex: 3, spread: 'double', renderPage: (i, { goTo }) => <u onClick={() => goTo(to)}>{i}</u> }), 1200);
+    const link = (page: number) => act(() => v.tree.root.findAll((n) => is(n, 'u') && n.props.children === page)[0]!.props.onClick());
+    sent.length = 0;
+    link(3);
+    v.wait();
+    to = 8;
+    link(4);
+    v.wait();
+    expect(sent).toMatchObject([{ name: 'Page 5 of 300' }, { name: 'Page 9 of 300' }]);
+    // A link to its own page, or to none.
+    link(8);
+    to = NaN;
+    link(8);
+    v.wait();
+    expect(sent.length).toBe(2);
+  });
+  it('waits for the last link, and for one whose page is no longer open', () => {
+    const links: Record<number, (page: number) => void> = {};
+    const v = open(live({ renderPage: (i, { goTo }) => (links[i] = goTo, <u>{i}</u>) }));
+    sent.length = 0;
+    act(() => links[0]!(8));
+    act(() => play(0.2));
+    act(() => links[0]!(5));
+    v.wait();
+    expect(sent).toMatchObject([{ name: 'Page 6 of 300' }]);
+    act(() => links[0]!(9));
+    expect(sent.length).toBe(1);
+    v.wait();
+    expect(sent[1]).toMatchObject({ name: 'Page 10 of 300' });
+  });
   describe('with a bad network', () => {
     const images = (v: ReturnType<typeof open>, page: number) => v.tree.root.findAll((n) => is(n, 'Image') && n.props.source.uri.startsWith(`${page}-`)).map((n) => n.props);
     const buttons = (v: ReturnType<typeof open>) => v.tree.root.findAll((n) => is(n, 'Text') && n.children[0] === 'Try again').length;
@@ -186,8 +247,10 @@ describe('FlipBook', () => {
       expect(buttons(v)).toBe(0); // the good one may still come
       act(() => images(v, 1)[1]!.onError());
       expect([buttons(v), numbers(v)]).toEqual([1, ['1', '2']]);
+      sent.length = 0;
       again(v);
-      expect(buttons(v)).toBe(0);
+      // The button goes away, and a screen reader would lose its place.
+      expect([buttons(v), sent]).toMatchObject([0, [{ name: 'Page 1 of 12' }]]);
       act(() => images(v, 1)[1]!.onError());
       expect([buttons(v), onError.mock.calls.length]).toEqual([1, 3]);
       again(v);

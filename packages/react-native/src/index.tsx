@@ -43,7 +43,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
   const lead = (props.cover ?? book?.cover) === false ? 0 : 1;
 
   const [reader, setReader] = useState(false);
-  // Of two pages side by side, a phone decides which one is read first, and may mix their hotspots.
+  // Two pages side by side are too small for some.
   const spread = reader && (props.spread ?? 'auto') === 'auto' ? 'single' : (props.spread ?? 'auto');
   const [box, setBox] = useState({ width: 0, height: 0 });
   const layout = useMemo<Layout>(
@@ -70,6 +70,12 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
   const stage = useRef<ComponentRef<typeof View>>(null);
   const press = useRef<Touch | null>(null);
   const tapped = useRef<Touch | null>(null);
+  /** The names of the mounted pages, for screen readers. */
+  const names = useRef<Record<number, ComponentRef<typeof View> | null>>({});
+  /** The page that a pressed link leads to, until it is open. */
+  const heading = useRef<number | null>(null);
+  /** The open page, if its name was read: its number is not announced too. */
+  const told = useRef<number | null>(null);
 
   /** Tells the app when the page changes, but not about the first one. The live region of the page number is only for Android, and goes away with the controls. */
   const report = (asked = false) => {
@@ -81,7 +87,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     const initial = reported.current === `${index},`;
     reported.current = key;
     if (initial) return;
-    if (asked && (Platform.OS === 'ios' || props.controls === false)) AccessibilityInfo.announceForAccessibility(text.pages(visiblePages.map((i) => i + 1), layout.count));
+    if (asked && heading.current === null && (Platform.OS === 'ios' || props.controls === false)) AccessibilityInfo.announceForAccessibility(text.pages(visiblePages.map((i) => i + 1), layout.count));
     props.onPageChange?.({ pageIndex: index, visiblePages });
   };
   const [events] = useState<TurnEvents>(() => {
@@ -95,6 +101,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
       start: (from, to) => now.current.props.onTurnStart?.({ from, to }),
       land(index, completed, to, asked) {
         arrive(index, to);
+        if (!completed) heading.current = null;
         now.current.props.onTurnEnd?.({ pageIndex: index, completed });
         report(asked);
       },
@@ -140,7 +147,13 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     calls?.forEach((call) => call());
   }, [actions, ahead]);
 
+  /** A screen reader loses its place when what it pressed goes away, so it goes to the name of a page, and reads it. */
+  const read = (i: number) => {
+    const name = names.current[i];
+    if (name) AccessibilityInfo.sendAccessibilityEvent(name, 'focus');
+  };
   const advance = (step: 1 | -1, animate = true) => {
+    heading.current = null;
     const call = () => scheduleOnUI(actions.advance, step, animate);
     if (waiting.current) waiting.current.push(call);
     else call();
@@ -148,6 +161,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
   const goTo = (target: number, { animate = true }: TurnOptions = {}) => {
     const { layout } = now.current;
     if (Number.isNaN(target)) return;
+    heading.current = null;
     if (!layout.count) {
       now.current.index = target;
       setAsked(target);
@@ -155,6 +169,12 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     }
     waiting.current = [];
     setAhead({ page: clampPage(target, layout.count), animate });
+  };
+  /** What a link of a page does. */
+  const leave = (i: number, target: number, options?: TurnOptions) => {
+    goTo(target, options);
+    const to = clampPage(target, now.current.layout.count);
+    if (to !== i && !Number.isNaN(target)) heading.current = to;
   };
   useImperativeHandle(ref, (): FlipBookController => ({
     get pageIndex() {
@@ -178,7 +198,7 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
     if (turn.turning.value) return;
     const jump = jumpOf(hotspot.href);
     props.onHotspotTap?.({ hotspot, pageIndex, href: hotspot.href && jump === null ? resolveUrl(hotspot.href, baseUrl) : null });
-    if (jump !== null) goTo(book!.pages.findIndex((page) => page.id === jump));
+    if (jump !== null) leave(pageIndex, book!.pages.findIndex((page) => page.id === jump));
   };
 
   const measure = ({ nativeEvent: { layout: { width, height } } }: LayoutChangeEvent) => {
@@ -188,11 +208,20 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
 
   const pos = spreadOf(layout, index);
   const visible = count ? pagesOf(layout, pos) : [];
+  // Not in a layout effect: the phone still has the new page hidden, and would do nothing.
+  useEffect(() => {
+    if (told.current !== index) told.current = null;
+    const to = heading.current;
+    if (to === null || !visible.includes(to)) return;
+    heading.current = null;
+    told.current = index;
+    read(to);
+  });
   const contextOf = (i: number): PageContext => ({
-    goTo,
+    goTo: (target, options) => leave(i, target, options),
     open: visible.includes(i),
     onError: (error) => failed(error, i),
-    placeholder: (again) => <><PageNumber index={i} />{again && <Retry text={text.retry} onPress={again} />}</>,
+    placeholder: (again) => <><PageNumber index={i} />{again && <Retry text={text.retry} onPress={() => { read(i); again(); }} />}</>,
   });
   const tap = ({ nativeEvent: { pageX } }: GestureResponderEvent) => {
     if (Math.abs(pageX - grabbed.current) > 8) return;
@@ -243,9 +272,9 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
                   onResponderRelease={tap}>
                   <Animated.View animatedProps={still} style={[StyleSheet.absoluteFill, moved]}>
                     {mountedPages(layout, pos, ahead && spreadOf(layout, ahead.page)).map((i) => (
-                      <Sheet key={i} index={i} layout={layout} turn={turn} current={visible.includes(i)} name={text.pages([i + 1], count)}>
+                      <Sheet key={i} index={i} layout={layout} turn={turn} current={visible.includes(i)} name={text.pages([i + 1], count)} named={(view) => void (names.current[i] = view)}>
                         {book
-                          ? <BookPageView book={book} index={i} W={layout.W} base={baseUrl} open={visible.includes(i)} sharp={sharp === i} retry={text.retry} renderImage={renderImage} onHotspot={tapHotspot} onError={failed} />
+                          ? <BookPageView book={book} index={i} W={layout.W} base={baseUrl} open={visible.includes(i)} sharp={sharp === i} retry={text.retry} renderImage={renderImage} onHotspot={tapHotspot} onAgain={() => read(i)} onError={failed} />
                           : <View style={styles.content}>{renderPage?.(i, contextOf(i))}</View>}
                         {!book && renderZoom && sharp === i && (
                           <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, styles.content]}>
@@ -268,6 +297,8 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
           previous={text.previous}
           next={text.next}
           status={text.pages(visible.map((i) => i + 1), count)}
+          // The name of the page is read instead.
+          quiet={heading.current !== null || told.current === index}
           rtl={side < 0}
           canPrev={canGo(layout, pos, -1)}
           canNext={canGo(layout, pos, 1)}

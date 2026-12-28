@@ -64,7 +64,7 @@
     {
       "name": "@foliflip/react-native",
       "path": "packages/react-native/dist-test/react-native.min.js",
-      "limit": "12.3 kB",
+      "limit": "12.45 kB",
       "gzip": true
     },
     {

@@ -4,7 +4,7 @@
 
 A native component, not a web view. The turn runs on the UI thread with Reanimated 4. If your app cannot use it, there is [a recipe with a WebView](recipes.md#a-webview-in-react-native).
 
-> Early version, not on npm yet. Tried on two Android phones, at 60 and 120 Hz, but not yet on an iPhone or with a screen reader.
+> Early version, not on npm yet. Tried on two Android phones, at 60 and 120 Hz, one of them also with TalkBack. Not yet on an iPhone.
 
 ## Install
 
@@ -238,7 +238,8 @@ Pinch, double tap and two buttons, up to 4 times. While enlarged, one finger mov
 ## Accessibility
 
 - A screen reader finds the open pages, each with its name, "Page 3 of 40", its `alt`, its `text` and its hotspots. The others are hidden.
-- With `spread="auto"`, it shows one page while VoiceOver or TalkBack is on: of two side by side, the phone decides which one is read first. If you fix `"double"`, try that order on a phone.
+- With `spread="auto"`, it shows one page while VoiceOver or TalkBack is on: two side by side are too small for some. If you fix `"double"`, Android reads them in order; on an iPhone it is not tried.
+- A link to another page, and the button to try again, take the screen reader to the name of the page.
 - The page number is adjustable: swipe up or down on it to turn. The new number is announced.
 - With reduced motion, a turn is a short fade and the zoom does not glide. The sheet still follows the finger.
 - What is in `renderPage` is yours: give its buttons a name.
