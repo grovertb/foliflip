@@ -40,8 +40,8 @@ Arrastra una esquina, o usa los botones o las flechas. Desde unos 725 px de anch
 | HTML | `pageCount` y `renderPage`, como arriba |
 | Componentes de React | [`@foliflip/react`](../../packages/react/README.md) |
 | Vue, Svelte, Angular, WordPress o una página sin compilador | Una [receta](recetas.md) |
-| Un PDF | [`@foliflip/pdf`](../../packages/pdf/README.md) |
-| Una app para teléfonos | [React Native](react-native.md) o [Flutter](flutter.md) |
+| Un PDF, en la web | [`@foliflip/pdf`](../../packages/pdf/README.md) |
+| Una app para teléfonos | [React Native](react-native.md) o [Flutter](flutter.md), también con archivos PDF |
 
 - En el código las páginas empiezan en 0; en los textos, en 1.
 - Solo existen las páginas abiertas y sus vecinas. Lo que una página deba recordar va fuera de ella.

@@ -1,6 +1,6 @@
 # @foliflip/pdf
 
-Opens a PDF in [FoliFlip](https://github.com/grovertb/foliflip/blob/main/README.md), in the browser. The file is not uploaded.
+Opens a PDF in [FoliFlip](https://github.com/grovertb/foliflip/blob/main/README.md), in the browser. The file is not uploaded. Phone apps have packages of their own, for [React Native](https://github.com/grovertb/foliflip/blob/main/packages/react-native-pdf/README.md) and [Flutter](https://github.com/grovertb/foliflip/blob/main/packages/flutter_pdf/README.md).
 
 ```sh
 npm install foliflip @foliflip/pdf pdfjs-dist

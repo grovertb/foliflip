@@ -25,8 +25,10 @@ npm install foliflip
 | [`foliflip`](packages/web/README.md) | El visor, con zoom y zonas tocables opcionales |
 | [`@foliflip/react`](packages/react/README.md) | Componente de React |
 | [`@foliflip/pdf`](packages/pdf/README.md) | Abre un PDF en el navegador, sin subirlo |
-| [`@foliflip/react-native`](packages/react-native/README.md) | Componente de React Native. Versión inicial, sin PDF |
-| [`foliflip` para Flutter](packages/flutter/README.md) | Widget de Flutter. Versión inicial, sin PDF |
+| [`@foliflip/react-native`](packages/react-native/README.md) | Componente de React Native. Versión inicial |
+| [`@foliflip/react-native-pdf`](packages/react-native-pdf/README.md) | Abre un PDF en React Native, con el lector del teléfono. En iPhone está escrito, pero sin probar |
+| [`foliflip` para Flutter](packages/flutter/README.md) | Widget de Flutter. Versión inicial |
+| [`foliflip_pdf` para Flutter](packages/flutter_pdf/README.md) | Abre un PDF en Flutter, con el lector del teléfono. En iPhone está escrito, pero sin probar |
 | [`@foliflip/fold`](packages/fold/README.md) | Solo el cálculo del doblez |
 
 No incluye papel curvo, tapas duras ni sonido. MIT © Grover Trujillo Benites y colaboradores.

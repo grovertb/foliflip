@@ -11,8 +11,8 @@ On the web, the container needs a height of its own, and `foliflip/style.css` mu
 - [Options, methods and events](options.md): everything it accepts
 - [Accessibility](accessibility.md): what it does and what is up to you
 - [Recipes](recipes.md): complete components for Vue, Svelte and Angular, a page without a bundler, WordPress, and a WebView for React Native
-- [React Native](react-native.md): the component for phone apps, not published yet
-- [Flutter](flutter.md): the widget, not published yet
+- [React Native](react-native.md): the component for phone apps, and how it opens a PDF; not published yet
+- [Flutter](flutter.md): the widget, and how it opens a PDF; not published yet
 - [Coming from page-flip](migrate-from-page-flip.md): equivalent options, methods and events
 - [Coming from react-pageflip](migrate-from-react-pageflip.md): the same, in React
 
@@ -20,6 +20,8 @@ On the web, the container needs a height of its own, and `foliflip/style.css` mu
 
 - [foliflip](../packages/web/README.md): the viewer, zoom and hotspots
 - [@foliflip/react](../packages/react/README.md): React component and Next.js
-- [@foliflip/pdf](../packages/pdf/README.md): opens a PDF whose links work, and the files to copy
-- [@foliflip/react-native](../packages/react-native/README.md): React Native component, without PDF
-- [foliflip for Flutter](../packages/flutter/README.md): Flutter widget, without PDF
+- [@foliflip/pdf](../packages/pdf/README.md): opens a PDF in the browser, with its links, and the files to copy
+- [@foliflip/react-native](../packages/react-native/README.md): React Native component
+- [@foliflip/react-native-pdf](../packages/react-native-pdf/README.md): opens a PDF in React Native, with the reader of the phone; not tried on iPhone
+- [foliflip for Flutter](../packages/flutter/README.md): Flutter widget
+- [foliflip_pdf for Flutter](../packages/flutter_pdf/README.md): opens a PDF in Flutter, with the reader of the phone; not tried on iPhone
