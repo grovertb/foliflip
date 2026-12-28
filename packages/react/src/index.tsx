@@ -21,7 +21,9 @@ export type FlipBookController = Omit<Viewer, 'update' | 'destroy'>;
 /** Pages drawn by something other than React, such as a PDF. */
 export type PageSource = Required<Pick<FlipBookBaseOptions, 'pageCount' | 'renderPage'>> & Pick<FlipBookBaseOptions, 'pageAspectRatio' | 'renderZoom'>;
 
-export interface FlipBookProps extends Omit<FlipBookBaseOptions, 'renderPage' | 'renderZoom'> {
+export interface FlipBookProps extends Omit<FlipBookBaseOptions, 'book' | 'renderPage' | 'renderZoom'> {
+  /** The parsed JSON of a book, or undefined while it loads. Use this, or pageCount and renderPage. A bad book throws a BookError. */
+  book?: Book | undefined;
   /** What `openPdf` gives as `source`. It takes the place of pageCount, pageAspectRatio and renderPage. */
   source?: PageSource;
   /** Content of a page. Pages far from the open one are unmounted and lose their state. `goTo` is for the links to other pages. */

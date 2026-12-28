@@ -1,7 +1,6 @@
 {
   "name": "@foliflip/react",
   "version": "0.9.0",
-  "private": true,
   "description": "React component for FoliFlip, a flipbook viewer with a realistic page fold.",
   "keywords": ["react", "flipbook", "page-flip", "page-turn", "react-component"],
   "license": "MIT",

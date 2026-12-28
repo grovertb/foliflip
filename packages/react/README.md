@@ -33,6 +33,7 @@ Pages can use state and context. Those far from the open one are unmounted, so k
 ```tsx
 import { FlipBook, type Book } from '@foliflip/react';
 import { hotspots } from 'foliflip/hotspots';
+import 'foliflip/style.css';
 
 const plugins = [hotspots()];
 

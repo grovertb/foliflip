@@ -11,8 +11,6 @@ Piezas cortas para copiar. No hay un paquete para estos frameworks porque bastan
 - [WordPress](#wordpress)
 - [Un WebView en React Native](#un-webview-en-react-native)
 
-> FoliFlip todavía no está en npm. Hasta la primera versión, [ármalo desde el código](../../README.md#development).
-
 Para React hay [un componente](../../packages/react/README.md). En todas las recetas:
 
 - Solo existen las páginas abiertas y sus vecinas. Lo que una página deba recordar, como un pedido, va en el componente de arriba.
@@ -307,7 +305,7 @@ Copia `foliflip.min.js` y `style.css` de la carpeta `dist` del paquete a la carp
 
 - Ábrela desde un servidor, como `npx serve`. Un navegador no carga módulos desde una dirección `file://`.
 - `zoom.min.js` y `hotspots.min.js` están en la misma carpeta. Cada uno se importa igual.
-- Después de la primera versión, un CDN puede reemplazar tu copia. Escribe la versión completa, para que tu página no cambie sola: `https://cdn.jsdelivr.net/npm/foliflip@0.9.0/dist/foliflip.min.js`, y `style.css` en la misma carpeta.
+- Un CDN puede reemplazar tu copia. Escribe la versión completa, para que tu página no cambie sola: `https://cdn.jsdelivr.net/npm/foliflip@0.9.0/dist/foliflip.min.js`, y `style.css` en la misma carpeta.
 
 ## WordPress
 

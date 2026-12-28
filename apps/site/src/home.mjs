@@ -90,7 +90,7 @@ createFlipBook(element, pdf.source);`],
 </section>
 
 <section class="code sky">
-  <div class="say"><h2>${t.code.h}</h2><p>${t.code.p}</p><p>${t.code.soon} <a href="${REPO}#development">${t.code.source}</a></p><p>${t.code.then}</p><pre class="install"><code>npm install foliflip</code></pre></div>
+  <div class="say"><h2>${t.code.h}</h2><p>${t.code.p}</p><pre class="install"><code>npm install foliflip</code></pre></div>
   <div class="tabs"><div role="tablist" aria-label="${t.code.h}">${ids.map((id, i) => `<button type="button" role="tab" id="tab-${id}" aria-controls="code-${id}" aria-selected="${!i}"${i ? ' tabindex="-1"' : ''}>${t.code.tabs[id]}</button>`).join('')}</div>
   ${ids.map((id, i) => `<div role="tabpanel" id="code-${id}" aria-labelledby="tab-${id}"${i ? ' class="later"' : ''}>${highlight(...code[id])}</div>`).join('')}
   <div class="under"><button class="link" type="button" data-copy hidden>${t.code.copy}</button><a class="link" href="/docs/options/">${t.code.more}</a></div></div>
