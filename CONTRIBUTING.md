@@ -20,6 +20,8 @@ pnpm check:packages   # installs the packages in an empty project
 pnpm changeset        # a line for the list of changes
 ```
 
+- For the packages of Flutter: `dart format .`, `flutter analyze` and `flutter test`, in `packages/flutter` and in `packages/flutter_pdf`.
+- To see the ones of React Native in an app: `node scripts/try-react-native.mjs`, with `--pdf` for the one that opens a PDF.
 - Try what moves on a real phone. An emulator says nothing about smoothness.
 - `vectors/` holds the numbers that every platform must give. Run `pnpm vectors` only when the geometry changes on purpose.
 - Do not copy code from other libraries, also when their license allows it.

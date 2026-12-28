@@ -4,4 +4,4 @@ Report a problem in private, with [the form of this repository](https://github.c
 
 Only the latest version gets fixes.
 
-What matters most here: a book that runs code or opens a link with a scheme that is not allowed, and a PDF that leaves the browser. A `renderPage` that inserts HTML it does not trust is a problem of the app, not of the viewer.
+What matters most here: a book that runs code or opens a link with a scheme that is not allowed, and a PDF that leaves the device. A `renderPage` that inserts HTML it does not trust is a problem of the app, not of the viewer.

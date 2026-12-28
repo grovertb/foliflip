@@ -5,7 +5,7 @@ description: Adds a page-flip viewer (flipbook, digital catalogue, magazine, PDF
 
 # FoliFlip
 
-Install `foliflip`. Add `@foliflip/react` for React, or `@foliflip/pdf` and `pdfjs-dist` for PDF files. On the web, always import `foliflip/style.css` once.
+Install `foliflip`. Add `@foliflip/react` for React, or `@foliflip/pdf` and `pdfjs-dist` for PDF files on the web. There, always import `foliflip/style.css` once.
 
 ## Images with products to tap
 
@@ -69,7 +69,7 @@ There is no package: copy the component of the [recipes](../../docs/recipes.md),
 
 ## React Native
 
-Install `@foliflip/react-native`, `react-native-reanimated`, `react-native-worklets` and `react-native-gesture-handler`. There is no CSS and there are no plugins: zoom and hotspots are included. PDF files do not work. [Guide](../../docs/react-native.md).
+Install `@foliflip/react-native`, `react-native-reanimated`, `react-native-worklets` and `react-native-gesture-handler`. There is no CSS and there are no plugins: zoom and hotspots are included. For PDF files add `@foliflip/react-native-pdf`, that has native code: `openPdf(pathOrAddress)` gives the `source` for `<FlipBook {...pdf.source} />`, and `close()`. [Guide](../../docs/react-native.md).
 
 ```tsx
 import { FlipBook } from '@foliflip/react-native';
@@ -85,7 +85,7 @@ export const Pages = ({ pages }: { pages: string[] }) => (
 
 ## Flutter
 
-Add `foliflip` to `pubspec.yaml`. Put `FlipBook` where it has a limit in both directions, such as an `Expanded`. PDF files do not work. [Guide](../../docs/flutter.md).
+Add `foliflip` to `pubspec.yaml`. Put `FlipBook` where it has a limit in both directions, such as an `Expanded`. For PDF files add `foliflip_pdf`: `openPdf(pathOrAddress)` gives `pageCount`, `pageAspectRatio`, `renderPage` and `renderZoom` for `FlipBook`, and `close()`. [Guide](../../docs/flutter.md).
 
 ```dart
 import 'package:flutter/widgets.dart';
@@ -97,7 +97,7 @@ Widget pages(List<String> pages) => FlipBook(
 );
 ```
 
-Neither is published yet: the guides say how to use them from a copy of the repository.
+None of these packages is published yet: the guides say how to use them from a copy of the repository. The ones for PDF files were only tried on emulators with Android 12 and 16. Tell the user that their iPhone part is written but has never been compiled or tried.
 
 ## Frequent mistakes
 
@@ -106,8 +106,8 @@ Neither is published yet: the guides say how to use them from a copy of the repo
 - **A hotspot does nothing:** `hotspots()` is not in `plugins`. That list is only read when the viewer is created.
 - **React starts the book again or loads its images twice:** `book` is a new object in each render. Create it outside, or with `useMemo`.
 - **A form in a page is lost:** pages far from the open one are removed. Keep their data outside.
-- **The links of a PDF:** they work on their own, without `hotspots()`. In `openPdf`, `linkTarget: '_blank'` opens them in another tab, `onLinkTap` tells the app and `links: false` turns them off.
-- **A PDF does not open:** `openPdf` throws a `PdfError`, and its `reason` says why: `password-needed`, `password-wrong`, `invalid-file`, `server`, `connection`, `old-browser` or `unknown`.
+- **The links of a PDF:** they work on their own, without `hotspots()`. In `openPdf`, `onLinkTap` tells the app and `links: false` turns them off. On the web, `linkTarget: '_blank'` opens them in another tab. In a phone app the web ones only work with `onLinkTap`, that has to open them. They need Android 15, that also loses some of the ones to pages.
+- **A PDF does not open:** `openPdf` throws a `PdfError`, and its `reason` says why: `password-needed`, `password-wrong`, `invalid-file`, `server`, `connection`, `old-browser` or `unknown`. In a phone app, `old-system` instead of `old-browser`: a file with a password before Android 15. In Flutter they are `PdfErrorReason.passwordNeeded` and so on.
 - **A link to another page:** in `renderPage`, use the `goTo` of the context: `renderPage(i, element, { goTo })`, or `renderPage={(i, { goTo }) => …}` in React.
 - **A page shows only its number and "Try again":** its image, its piece of the PDF or its `renderPage` failed. `onError` says why. Translate the button with `labels.retry`.
 - **Colors:** set `--ff-paper`, `--ff-ink` and `--ff-focus`. Only the [classes of the documentation](../../docs/options.md#styles) are public.
