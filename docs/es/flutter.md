@@ -163,6 +163,59 @@ Solo quedan montadas las páginas abiertas y sus vecinas: tres con una página, 
 
 Un movimiento vertical desplaza lo que hay alrededor del libro, salvo que empiece en una esquina. Un mapa dentro de una página puede perder el dedo ante la hoja: pásale un `EagerGestureRecognizer` en sus `gestureRecognizers`.
 
+### Imágenes que tardan
+
+Si `renderPage` dibuja una imagen que todavía no está lista, devuelve un `PageWaiting` hasta que lo esté. Muestra el número de la página y, con un `error`, el botón para reintentar, igual que las imágenes de un libro:
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:foliflip/foliflip.dart';
+
+Widget pagina(int pageIndex, Widget? imagen, Object? error, VoidCallback cargar) =>
+    imagen ??
+    PageWaiting(pageIndex: pageIndex, error: error, onWanted: cargar);
+```
+
+`onWanted` se llama cuando el lector llega a la página y cuando toca el botón. Cada `error` nuevo va a `onError`.
+
+`renderZoom` construye una imagen más nítida sobre la página del centro, mientras está ampliada más de 1,5 veces. Los toques van a la página de abajo.
+
+## Archivos PDF
+
+[`foliflip_pdf`](../../packages/flutter_pdf/README.md) los abre con el lector del sistema, desde una ruta o una dirección. Es otro paquete, así que una app con imágenes no lo carga. Necesita Flutter 3.41 o posterior:
+
+```yaml
+dependencies:
+  foliflip:
+    path: ../foliflip/packages/flutter
+  foliflip_pdf:
+    path: ../foliflip/packages/flutter_pdf
+```
+
+```dart
+import 'package:flutter/widgets.dart';
+import 'package:foliflip/foliflip.dart';
+import 'package:foliflip_pdf/foliflip_pdf.dart';
+
+/// `pdf` es lo que da `await openPdf(rutaODireccion)`. Llama a su `close()`
+/// cuando el visor ya no esté.
+Widget libroPdf(PdfFile pdf, FlipBookController visor) => FlipBook(
+  key: ObjectKey(pdf),
+  controller: visor,
+  pageCount: pdf.pageCount,
+  pageAspectRatio: pdf.pageAspectRatio,
+  renderPage: pdf.renderPage,
+  renderZoom: pdf.renderZoom,
+);
+```
+
+- `openPdf` falla con un `PdfError`, y su `reason` dice por qué: una contraseña, un archivo dañado, el servidor o la conexión.
+- Los enlaces, las contraseñas y las palabras para lectores de pantalla necesitan Android 15. En versiones anteriores las páginas se ven, sin eso.
+- Android no dibuja [lo que se agregó encima de una página](../../packages/flutter_pdf/README.md#pages), como un sello o un resaltado.
+- Android solo da una parte de los enlaces a páginas. [Mira cuáles](../../packages/flutter_pdf/README.md#links).
+- El visor nunca abre un enlace web: `onLinkTap` le avisa a tu app.
+- **En iPhone está escrito, pero nunca se ha compilado ni probado.**
+
 ## Zonas para tocar
 
 Vienen incluidas. `onHotspotTap` recibe todos los toques.
@@ -201,7 +254,7 @@ Un libro en JSON puede decir su `direction` y su `cover`, y las opciones mandan.
 Pellizco, doble toque, dos botones, el panel táctil, las teclas `+`, `-` y `Escape`, y Ctrl con la rueda, hasta 4 veces. Mientras está ampliado, un dedo, la rueda o las flechas mueven el libro y nunca pasan la página. Pasarla de otra forma vuelve al tamaño normal. Se apaga con `zoom: false`.
 
 - Desde 1.5 veces, la página del medio recibe su imagen más grande. Dale una de 2160 píxeles [con `"use": "zoom"`](../books.md#images), para que no se use antes.
-- Las páginas vivas se ven nítidas tal como están.
+- Las páginas vivas se ven nítidas tal como están. Para las que son imágenes hay [`renderZoom`](#imágenes-que-tardan).
 - Un doble toque sobre una zona o un botón no amplía, así que responden al instante. Con `tapToTurn`, ningún doble toque lo hace.
 
 ## Accesibilidad
@@ -244,6 +297,7 @@ Da un `book`, o `pageCount` con `renderPage`.
 | `imageProvider(url)` | `NetworkImage` | Carga una imagen del libro |
 | `pageCount` | | |
 | `renderPage(context, pageIndex)` | | Construye una página |
+| `renderZoom(context, pageIndex)` | | Construye una imagen más nítida sobre una página ampliada |
 | `pageAspectRatio` | `0.7071` | Ancho entre alto. Un libro usa el de su primera página |
 | `initialPageIndex` | `0` | Solo se lee al empezar |
 | `spread` | `FlipBookSpread.auto` | `auto`, `single` o `double` |
@@ -268,10 +322,9 @@ Da un `book`, o `pageCount` con `renderPage`.
 
 ## Lo que tiene la versión web y esta no
 
-- Archivos PDF.
 - La esquina que se levanta cuando el mouse está cerca.
 - `preventDefault()` en `onHotspotTap`: ningún enlace se abre solo, y uno a `#pagina` siempre pasa la hoja.
 - `goTo` en `renderPage`: usa el del controlador.
-- `renderZoom`, `plugins` y `update()`. Aquí vuelves a construir el widget con otras opciones.
+- `plugins` y `update()`. Aquí vuelves a construir el widget con otras opciones.
 
 El [ejemplo](../../packages/flutter/example/README.md) es un catálogo con una página, con dos y de derecha a izquierda.

@@ -1,0 +1,26 @@
+name: foliflip_pdf
+description: Opens a PDF in the page-flip viewer foliflip, with the reader of the system. Its links work, and zoom draws a sharper page.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/grovertb/foliflip/tree/main/packages/flutter_pdf
+issue_tracker: https://github.com/grovertb/foliflip/issues
+topics: [pdf, flipbook, page-flip, catalogue]
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  foliflip:
+    path: ../flutter
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.foliflip.foliflip_pdf
+        pluginClass: FoliflipPdfPlugin
+      ios:
+        pluginClass: FoliflipPdfPlugin

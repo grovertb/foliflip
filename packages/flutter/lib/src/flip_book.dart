@@ -14,6 +14,7 @@ import 'options.dart';
 import 'paint.dart';
 import 'tappable.dart';
 import 'viewer.dart';
+import 'waiting.dart';
 import 'zoom.dart';
 
 const _ink = Color(0xFF1D1D1B);
@@ -73,6 +74,7 @@ class FlipBook extends StatefulWidget {
     this.pageCount,
     this.pageAspectRatio = 0.7071,
     this.renderPage,
+    this.renderZoom,
     this.initialPageIndex = 0,
     this.spread = FlipBookSpread.auto,
     this.direction,
@@ -123,6 +125,13 @@ class FlipBook extends StatefulWidget {
   /// stay mounted; the others lose their state.
   final Widget Function(BuildContext context, int pageIndex)? renderPage;
 
+  /// Builds a sharper picture over the page in the middle, without a [book],
+  /// while it is enlarged more than 1.5 times. It leaves afterwards.
+  ///
+  /// It is only seen: touches and screen readers find the page below. Live
+  /// pages do not need it.
+  final Widget Function(BuildContext context, int pageIndex)? renderZoom;
+
   /// Starts at 0. Only read when the viewer is created.
   final int initialPageIndex;
 
@@ -167,7 +176,8 @@ class FlipBook extends StatefulWidget {
   /// A sheet landed, on the other side or back where it was.
   final void Function(TurnEnd event)? onTurnEnd;
 
-  /// An image of the [book] could not be loaded.
+  /// An image of the [book] could not be loaded, or a [PageWaiting] got an
+  /// error.
   final void Function(FlipBookError event)? onError;
 
   @override
@@ -486,7 +496,7 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
         FlutterErrorDetails(
           exception: error,
           library: 'foliflip',
-          context: ErrorDescription('loading an image of page $pageIndex'),
+          context: ErrorDescription('loading page $pageIndex'),
         ),
       );
     }
@@ -510,7 +520,27 @@ class _FlipBookState extends State<FlipBook> with TickerProviderStateMixin {
   Widget _content(int i) {
     final book = _book;
     if (book == null) {
-      return Builder(builder: (context) => widget.renderPage!(context, i));
+      return PageScope(
+        open: _open,
+        retry: widget.labels.retry,
+        onError: _failed,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Builder(builder: (context) => widget.renderPage!(context, i)),
+            if (widget.renderZoom case final zoom?)
+              IgnorePointer(
+                child: ExcludeSemantics(
+                  child: ValueListenableBuilder(
+                    valueListenable: _zoom.sharp,
+                    builder: (context, sharp, _) =>
+                        sharp == i ? zoom(context, i) : const SizedBox.expand(),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
     }
     return ImagePage(
       // From another address the images start again, also after an error.

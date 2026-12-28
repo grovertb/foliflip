@@ -1,0 +1,23 @@
+name: foliflip_pdf_example
+description: Opens PDF files of the app and of a server.
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.11.0
+  flutter: ">=3.41.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  foliflip:
+    path: ../../flutter
+  foliflip_pdf:
+    path: ../
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
