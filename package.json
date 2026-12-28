@@ -9,7 +9,7 @@
   "scripts": {
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/react-native",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/react-native && tsc --noEmit -p packages/react-native-pdf",
     "test:browser": "node packages/react/test/build.mjs && playwright test",
     "size": "size-limit",
     "check:docs": "node docs/check.mjs",
@@ -70,7 +70,13 @@
     {
       "name": "@foliflip/react-native",
       "path": "packages/react-native/dist-test/react-native.min.js",
-      "limit": "10 kB",
+      "limit": "10.1 kB",
+      "gzip": true
+    },
+    {
+      "name": "@foliflip/react-native-pdf",
+      "path": "packages/react-native-pdf/dist-test/react-native-pdf.min.js",
+      "limit": "2 kB",
       "gzip": true
     },
     {

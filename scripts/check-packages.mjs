@@ -1,6 +1,6 @@
 // Packs every package as npm would get it, checks it, and uses it in an empty project. Needs a build first.
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -53,6 +53,10 @@ try {
   // The turn too: what loses its mark in the build would crash the app.
   const marks = (files) => files.reduce((sum, file) => sum + (readFileSync(join(root, 'packages/react-native', file), 'utf8').match(/^\s*["']worklet["'];/gm)?.length ?? 0), 0);
   if (marks(readdirSync(join(root, 'packages/react-native/src')).map((file) => `src/${file}`)) !== marks(['dist/index.js'])) fail('@foliflip/react-native: some worklets lost their mark');
+  // Its native code goes in the package, without what a build leaves next to it.
+  const pdf = globSync('foliflip-react-native-pdf-*/package/**/*.*', { cwd: work }).map((it) => it.replaceAll('\\', '/').split('/package/')[1]);
+  for (const needed of ['FoliflipPdf.podspec', 'android/build.gradle', 'android/src/main/java/com/foliflip/pdf/FoliflipPdfPackage.kt', 'ios/FoliflipPdf.mm', 'spec/NativeFoliflipPdf.ts', 'spec/FoliflipPdfPageNativeComponent.ts']) if (!pdf.includes(needed)) fail(`@foliflip/react-native-pdf has no ${needed}`);
+  if (pdf.some((it) => it.startsWith('android/build/'))) fail('@foliflip/react-native-pdf has the build of Android');
   // Next.js needs it to use the component from the server.
   if (!/^['"]use client['"]/.test(readFileSync(join(root, 'packages/react/dist/index.js'), 'utf8'))) fail('@foliflip/react lost "use client"');
 
@@ -90,11 +94,14 @@ export const linked = <FlipBook pageCount={2} renderPage={(i, { goTo }) => <butt
   writeFileSync(
     join(app, 'native.tsx'),
     `import { FlipBook, parseBook, type FlipBookController } from '@foliflip/react-native';
+import { openPdf, PdfError } from '@foliflip/react-native-pdf';
 import { createRef } from 'react';
 
 const viewer = createRef<FlipBookController>();
 export const screen = <FlipBook ref={viewer} book={parseBook({})} style={{ flex: 1 }} onHotspotTap={({ href }) => href} />;
 export const go = () => viewer.current?.goTo(2, { animate: false });
+export const pdf = async () => <FlipBook {...(await openPdf('/a.pdf', { onLinkTap: ({ href }) => href })).source} />;
+export const reason = (e: unknown) => (e instanceof PdfError ? e.reason : '');
 `,
   );
   run('npx tsc --noEmit --strict --skipLibCheck --jsx react-jsx --target es2022 --lib es2022 --module esnext --moduleResolution bundler native.tsx', app);

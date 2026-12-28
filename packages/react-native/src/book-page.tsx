@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Image, PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, PixelRatio, Pressable, StyleSheet, View } from 'react-native';
 import { resolveUrl, type Book, type BookImage, type Hotspot } from '@foliflip/fold/book';
 import { fitPage, largestImage, pickImages } from './images.ts';
+import { PageNumber, Retry } from './status.tsx';
 import type { FlipBookProps } from './types.ts';
 
 interface Props {
@@ -66,11 +67,7 @@ export function BookPageView({ book, index, W, base, open, sharp, retry, renderI
   return (
     // Hotspots follow the image, not the sheet.
     <View style={{ position: 'absolute', left: percent((1 - wide) / 2), top: percent((1 - tall) / 2), width: percent(wide), height: percent(tall) }}>
-      {chosen[0] && ![...chosen, best].some((image) => address(image) === seen) && (
-        <View style={styles.middle} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text style={styles.number}>{index + 1}</Text>
-        </View>
-      )}
+      {chosen[0] && ![...chosen, best].some((image) => address(image) === seen) && <PageNumber index={index} />}
       <View
         accessible={!!(page.alt || page.text)}
         accessibilityRole="image"
@@ -98,13 +95,7 @@ export function BookPageView({ book, index, W, base, open, sharp, retry, renderI
           ]}
         />
       ))}
-      {failed && (
-        <View pointerEvents="box-none" style={[styles.middle, styles.below]}>
-          <Pressable accessibilityRole="button" onPress={again} style={({ pressed }) => [styles.retry, pressed && styles.held]}>
-            <Text style={styles.text}>{retry}</Text>
-          </Pressable>
-        </View>
-      )}
+      {failed && <Retry text={retry} onPress={again} />}
     </View>
   );
 }
@@ -113,11 +104,4 @@ const styles = StyleSheet.create({
   sharp: { position: 'absolute', left: 0, top: 0, transformOrigin: [0, 0, 0] },
   hotspot: { position: 'absolute', borderRadius: 4 },
   pressed: { backgroundColor: '#0002' },
-  middle: { position: 'absolute', width: '100%', height: '100%', alignItems: 'center', justifyContent: 'center' },
-  number: { color: '#6b6b66', fontSize: 28 },
-  // Under the number.
-  below: { paddingTop: 104 },
-  retry: { minHeight: 44, paddingHorizontal: 20, borderRadius: 22, justifyContent: 'center', backgroundColor: '#1d1d1b' },
-  held: { opacity: 0.7 },
-  text: { color: '#fdfcf8', fontSize: 15 },
 });

@@ -155,6 +155,53 @@ export function Shop() {
 }
 ```
 
+## A PDF
+
+It is a package apart, with native code: build the app again after installing it. The phone reads the file, so there is nothing else to download.
+
+```sh
+npm install @foliflip/react-native-pdf
+```
+
+Until the first release, add `--filter @foliflip/react-native-pdf` when you pack, and install its file too.
+
+> Tried on emulators with Android 12 and 16. **On iPhone it is written, but it has never been compiled or tried.**
+
+```tsx
+import { FlipBook } from '@foliflip/react-native';
+import { openPdf, type PdfFile } from '@foliflip/react-native-pdf';
+import { useEffect, useState } from 'react';
+import { Linking } from 'react-native';
+
+export function Catalogue({ address }: { address: string }) {
+  const [pdf, setPdf] = useState<PdfFile>();
+
+  useEffect(() => {
+    const control = new AbortController();
+    let file: PdfFile | undefined;
+    openPdf(address, { signal: control.signal, onLinkTap: ({ href }) => void Linking.openURL(href) })
+      .then((it) => setPdf((file = it)))
+      .catch((error) => control.signal.aborted || console.error(error));
+    return () => {
+      control.abort();
+      void file?.close();
+      setPdf(undefined);
+    };
+  }, [address]);
+
+  return pdf && <FlipBook style={{ flex: 1 }} {...pdf.source} />;
+}
+```
+
+- The file is a path, a `file://` or `content://` address, or an `http(s)` one, that is downloaded whole first.
+- Call `close()` when the viewer goes away or another file takes its place.
+- The links and the words for screen readers need Android 15. Older versions show the pages without them, and do not open a file with a password.
+- A link to a page turns to it. Any other is for your app, with `onLinkTap`. Android leaves out [some of the ones to pages](../packages/react-native-pdf/README.md#links-and-words): try the index of your files.
+- Android does not draw [what was added over a page](../packages/react-native-pdf/README.md#pages), such as a stamp or a highlight.
+- With zoom, the enlarged page is drawn again, sharper.
+
+Passwords, progress and what each error means are [in its page](../packages/react-native-pdf/README.md).
+
 ## Hotspots
 
 They are included: there is no plugin to add. `onHotspotTap` gets every tap.
@@ -185,7 +232,7 @@ A JSON book can say its `direction` and its `cover`, and the props win. The dire
 Pinch, double tap and two buttons, up to 4 times. While enlarged, one finger moves the book and never turns a page. Asking for another page goes back to the normal size. Turn it off with `zoom={false}`.
 
 - Above 1.5 times, the page in the middle gets its largest image. Give it one of 2160 pixels [with `"use": "zoom"`](books.md#images), so that it is not used before.
-- `renderPage` has no sharper version: its content is only scaled.
+- What `renderPage` returns is only scaled. `renderZoom` can give a sharper version, that goes over the page above 1.5 times and does not take touches.
 - A double tap on a hotspot or a button does not zoom, so they answer at once. With `tapToTurn`, no double tap does.
 
 ## Accessibility
@@ -230,7 +277,8 @@ Give a `book`, or `pageCount` with `renderPage`.
 | `baseUrl` | | Address of that JSON. Its images and links are relative to it |
 | `renderImage(image)` | `Image` | Gets `source`, `style`, `onLoad` and `onError`. Pass the four |
 | `pageCount` | | |
-| `renderPage(pageIndex, { goTo })` | | What a page shows. `goTo` is for its links to other pages |
+| `renderPage(pageIndex, context)` | | What a page shows. See [what it gets](#what-renderpage-gets) |
+| `renderZoom(pageIndex, context)` | | A sharper version of a page, shown over it while it is enlarged above 1.5 times |
 | `pageAspectRatio` | `0.7071` | Width divided by height. A book uses the one of its first page |
 | `initialPageIndex` | `0` | Only read at the start |
 | `spread` | `'auto'` | `'auto'`, `'single'` or `'double'` |
@@ -254,11 +302,21 @@ Give a `book`, or `pageCount` with `renderPage`.
 
 A `ref` gives a `FlipBookController`: `pageIndex`, `visiblePages`, `next()`, `prev()` and `goTo(pageIndex)`. The three methods accept `{ animate: false }`. Page numbers start at 0 in the code, and at 1 in the labels.
 
+### What `renderPage` gets
+
+For pages that load something, `renderPage` and `renderZoom` get what the images of a book use:
+
+| | |
+|---|---|
+| `goTo(pageIndex)` | Turns to another page, for the links of this one |
+| `open` | Whether the reader sees the page, or it is a neighbour |
+| `onError(error)` | Tells `onError` of the viewer that the page failed |
+| `placeholder(again)` | The number of the page, for while it loads. With a function, also the button to try again, that calls it |
+
 ## What the web version has and this one does not
 
-- PDF files.
 - The corner that lifts to invite to turn.
-- `renderZoom`, `plugins` and `update()`. Here you change the props.
+- `plugins` and `update()`. Here you change the props.
 - `preventDefault()` in `onHotspotTap`: a link is never opened for you, and one to `#page` always turns.
 - The arrows and the other keys of a keyboard.
 - `data-no-turn`: a slider or a map inside a page may lose the finger to the sheet.

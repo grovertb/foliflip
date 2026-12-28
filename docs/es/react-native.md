@@ -155,6 +155,53 @@ export function Tienda() {
 }
 ```
 
+## Un PDF
+
+Es un paquete aparte, con código nativo: vuelve a compilar la app después de instalarlo. El teléfono lee el archivo, así que no hay nada más que descargar.
+
+```sh
+npm install @foliflip/react-native-pdf
+```
+
+Hasta la primera versión, suma `--filter @foliflip/react-native-pdf` al empaquetar, e instala también su archivo.
+
+> Probado en emuladores con Android 12 y 16. **En iPhone está escrito, pero nunca se compiló ni se probó.**
+
+```tsx
+import { FlipBook } from '@foliflip/react-native';
+import { openPdf, type PdfFile } from '@foliflip/react-native-pdf';
+import { useEffect, useState } from 'react';
+import { Linking } from 'react-native';
+
+export function Catalogo({ direccion }: { direccion: string }) {
+  const [pdf, setPdf] = useState<PdfFile>();
+
+  useEffect(() => {
+    const control = new AbortController();
+    let archivo: PdfFile | undefined;
+    openPdf(direccion, { signal: control.signal, onLinkTap: ({ href }) => void Linking.openURL(href) })
+      .then((it) => setPdf((archivo = it)))
+      .catch((error) => control.signal.aborted || console.error(error));
+    return () => {
+      control.abort();
+      void archivo?.close();
+      setPdf(undefined);
+    };
+  }, [direccion]);
+
+  return pdf && <FlipBook style={{ flex: 1 }} {...pdf.source} />;
+}
+```
+
+- El archivo es una ruta, una dirección `file://` o `content://`, o una `http(s)`, que primero se descarga entera.
+- Llama a `close()` cuando el visor se va o cuando otro archivo toma su lugar.
+- Los enlaces y las palabras para los lectores de pantalla necesitan Android 15. Las versiones anteriores muestran las páginas sin ellos, y no abren un archivo con contraseña.
+- Un enlace a una página pasa a ella. Cualquier otro es para tu app, con `onLinkTap`. Android no entrega [algunos de los que van a páginas](../../packages/react-native-pdf/README.md#links-and-words): prueba el índice de tus archivos.
+- Android no dibuja [lo que se agregó encima de una página](../../packages/react-native-pdf/README.md#pages), como un sello o un resaltado.
+- Con el zoom, la página ampliada se dibuja de nuevo, más nítida.
+
+Las contraseñas, el progreso y lo que significa cada error están [en su página](../../packages/react-native-pdf/README.md), en inglés.
+
 ## Zonas para tocar
 
 Vienen incluidas: no hay que sumar un plugin. `onHotspotTap` recibe todos los toques.
@@ -185,7 +232,7 @@ Un libro en JSON puede decir su `direction` y su `cover`, y los props mandan. La
 Pellizco, doble toque y dos botones, hasta 4 veces. Mientras está ampliado, un dedo mueve el libro y nunca pasa la página. Pedir otra página vuelve al tamaño normal. Se apaga con `zoom={false}`.
 
 - Desde 1.5 veces, la página del medio recibe su imagen más grande. Dale una de 2160 píxeles [con `"use": "zoom"`](../books.md#images), para que no se use antes.
-- `renderPage` no tiene una versión más nítida: su contenido solo se agranda.
+- Lo que devuelve `renderPage` solo se agranda. `renderZoom` puede dar una versión más nítida, que se pone encima de la página desde 1.5 veces y no recibe los toques.
 - Un doble toque sobre una zona o un botón no amplía, así que responden al instante. Con `tapToTurn`, ningún doble toque lo hace.
 
 ## Accesibilidad
@@ -230,7 +277,8 @@ Da un `book`, o `pageCount` con `renderPage`.
 | `baseUrl` | | Dirección de ese JSON. Sus imágenes y enlaces son relativos a ella |
 | `renderImage(imagen)` | `Image` | Recibe `source`, `style`, `onLoad` y `onError`. Pasa los cuatro |
 | `pageCount` | | |
-| `renderPage(pageIndex, { goTo })` | | Lo que muestra una página. `goTo` es para sus enlaces a otras páginas |
+| `renderPage(pageIndex, contexto)` | | Lo que muestra una página. Mira [lo que recibe](#lo-que-recibe-renderpage) |
+| `renderZoom(pageIndex, contexto)` | | Una versión más nítida de una página, que se pone encima cuando se amplía más de 1.5 veces |
 | `pageAspectRatio` | `0.7071` | Ancho entre alto. Un libro usa el de su primera página |
 | `initialPageIndex` | `0` | Solo se lee al empezar |
 | `spread` | `'auto'` | `'auto'`, `'single'` o `'double'` |
@@ -254,11 +302,21 @@ Da un `book`, o `pageCount` con `renderPage`.
 
 Un `ref` da un `FlipBookController`: `pageIndex`, `visiblePages`, `next()`, `prev()` y `goTo(pageIndex)`. Los tres métodos aceptan `{ animate: false }`. En el código las páginas empiezan en 0; en los textos, en 1.
 
+### Lo que recibe `renderPage`
+
+Para las páginas que cargan algo, `renderPage` y `renderZoom` reciben lo que usan las imágenes de un libro:
+
+| | |
+|---|---|
+| `goTo(pageIndex)` | Pasa a otra página, para los enlaces de esta |
+| `open` | Si el lector ve la página, o es una vecina |
+| `onError(error)` | Avisa a `onError` del visor que la página falló |
+| `placeholder(reintentar)` | El número de la página, mientras carga. Con una función, también el botón para reintentar, que la llama |
+
 ## Lo que tiene la versión web y esta no
 
-- Archivos PDF.
 - La esquina que se levanta para invitar a pasar la hoja.
-- `renderZoom`, `plugins` y `update()`. Aquí cambias los props.
+- `plugins` y `update()`. Aquí cambias los props.
 - `preventDefault()` en `onHotspotTap`: ningún enlace se abre solo, y uno a `#pagina` siempre pasa la hoja.
 - Las flechas y las demás teclas de un teclado.
 - `data-no-turn`: un control deslizante o un mapa dentro de una página puede perder el dedo ante la hoja.

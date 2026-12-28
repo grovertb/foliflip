@@ -1,0 +1,25 @@
+apply plugin: 'com.android.library'
+apply plugin: 'com.facebook.react'
+
+// The plugin of Android has its own Kotlin since version 9.
+def ownKotlin = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.tokenize('.')[0].toInteger() >= 9 &&
+    providers.gradleProperty('android.builtInKotlin').getOrElse('true').toBoolean()
+if (!ownKotlin) apply plugin: 'kotlin-android'
+
+def ofApp(name, otherwise) {
+  rootProject.ext.has(name) ? rootProject.ext.get(name) : otherwise
+}
+
+android {
+  namespace 'com.foliflip.pdf'
+  // From 35 on, for the passwords and the links.
+  compileSdk ofApp('compileSdkVersion', 35)
+
+  defaultConfig {
+    minSdk ofApp('minSdkVersion', 24)
+  }
+}
+
+dependencies {
+  implementation 'com.facebook.react:react-android'
+}
