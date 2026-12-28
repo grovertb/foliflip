@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'book.dart';
 import 'tappable.dart';
+import 'waiting.dart';
 
 /// A page of a book made of images.
 class ImagePage extends StatefulWidget {
@@ -53,27 +54,6 @@ class _ImagePageState extends State<ImagePage> {
 
   /// How many times the images were asked for again.
   int _tries = 0;
-  bool _open = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _open = widget.open.value.contains(widget.index);
-    widget.open.addListener(_opened);
-  }
-
-  @override
-  void dispose() {
-    widget.open.removeListener(_opened);
-    super.dispose();
-  }
-
-  /// It may have failed before the reader got here.
-  void _opened() {
-    final was = _open;
-    _open = widget.open.value.contains(widget.index);
-    if (_open && !was && _failed) _again();
-  }
 
   void _again() => setState(() {
     _failed = false;
@@ -108,7 +88,7 @@ class _ImagePageState extends State<ImagePage> {
                     valueListenable: sharp,
                     builder: (_, sharp, _) => _Picture(
                       key: ValueKey(_tries),
-                      number: index + 1,
+                      index: index,
                       images: images,
                       best: sharp == index
                           ? page.images.reduce(
@@ -147,12 +127,12 @@ class _ImagePageState extends State<ImagePage> {
                   ),
                 ),
               if (_failed)
-                Center(
-                  child: Padding(
-                    // Under the number of the page.
-                    padding: const EdgeInsets.only(top: 104),
-                    child: _Retry(label: widget.retry, onTap: _again),
-                  ),
+                // It may have failed before the reader got here.
+                WhenOpened(
+                  open: widget.open,
+                  index: index,
+                  onOpened: _again,
+                  child: RetryButton(label: widget.retry, onTap: _again),
                 ),
             ],
           ),
@@ -168,50 +148,13 @@ class _ImagePageState extends State<ImagePage> {
   }
 }
 
-class _Retry extends StatelessWidget {
-  const _Retry({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0xFF1D1D1B),
-      borderRadius: BorderRadius.circular(22),
-    ),
-    child: Tappable(
-      label: label,
-      sortKey: const OrdinalSortKey(3),
-      radius: 22,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: ExcludeSemantics(
-              child: Text(
-                label,
-                style: const TextStyle(color: Color(0xFFFDFCF8), fontSize: 15),
-              ),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
 /// The number of the page shows until an image arrives, and the smallest image
 /// shows while the good one arrives, so the page is never
 /// empty.
 class _Picture extends StatefulWidget {
   const _Picture({
     super.key,
-    required this.number,
+    required this.index,
     required this.images,
     required this.best,
     required this.width,
@@ -220,7 +163,7 @@ class _Picture extends StatefulWidget {
     required this.onFailed,
   });
 
-  final int number;
+  final int index;
 
   /// From the smallest to the largest.
   final List<BookImage> images;
@@ -293,14 +236,7 @@ class _PictureState extends State<_Picture> {
   @override
   Widget build(BuildContext context) {
     _choose();
-    final number = ExcludeSemantics(
-      child: Center(
-        child: Text(
-          '${widget.number}',
-          style: const TextStyle(color: Color(0xFF6B6B66), fontSize: 28),
-        ),
-      ),
-    );
+    final number = PageNumber(widget.index);
     final small = _size == 0
         ? number
         : _show(

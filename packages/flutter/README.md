@@ -81,6 +81,7 @@ It is [the same file](https://github.com/grovertb/foliflip/blob/main/docs/books.
 | `motion` | `auto` | Follows the setting of the device; `full` or `reduced` |
 | `controls` | `true` | Previous, next and zoom buttons, with the page number |
 | `labels` | English | `FlipBookLabels`, to translate the texts |
+| `renderZoom` | | Builds a sharper picture over an enlarged page of `renderPage` |
 | `onPageChange`, `onTurnStart`, `onTurnEnd` | | |
 
 A vertical move scrolls what is around the book, unless it starts on a corner. A map inside a page may lose the drag to the sheet: give it an `EagerGestureRecognizer`.
@@ -89,7 +90,7 @@ A vertical move scrolls what is around the book, unless it starts on a corner. A
 
 Pinch, double tap, two buttons, the `+`, `-` and `Escape` keys, the trackpad, and Ctrl with the wheel, up to 4 times. While enlarged, one finger, the wheel or the arrows move the book and never turn it. Turning with a button, the controller or Page Down goes back to normal size.
 
-Above 1.5 times it asks for the largest image of the page, only for that page, and lets it go afterwards. Give it one of 2160 pixels with `"use": "zoom"`, so that it is not used before. Live pages are sharp as they are.
+Above 1.5 times it asks for the largest image of the page, only for that page, and lets it go afterwards. Give it one of 2160 pixels with `"use": "zoom"`, so that it is not used before. Live pages are sharp as they are. If yours are pictures that you draw, `renderZoom` builds a sharper one over the page while it is enlarged.
 
 A double tap on a hotspot or on a button of a page does not zoom, so they answer at once. With `tapToTurn` no double tap does. Turn it all off with `zoom: false`.
 
@@ -101,7 +102,7 @@ If you hide the buttons with `controls: false`, give others that call `next()` a
 
 ## Not included
 
-PDF files and the corner that lifts when the mouse gets close, which the web viewer has.
+The corner that lifts when the mouse gets close, which the web viewer has. PDF files are opened by another package, [`foliflip_pdf`](https://github.com/grovertb/foliflip/blob/main/packages/flutter_pdf/README.md).
 
 Needs Flutter 3.38.1 or later. The [example](example) is a catalogue in one page, two pages and right to left.
 

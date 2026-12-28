@@ -55,7 +55,7 @@ class FlipBookLabels {
   /// Name of the button that makes it smaller again.
   final String zoomOut;
 
-  /// Button over a page whose image did not arrive.
+  /// Button over a page whose picture did not arrive.
   final String retry;
 
   static String _pages(List<int> n, int total) => n.length > 1
@@ -105,10 +105,10 @@ class FlipBookError {
   /// Creates the event.
   const FlipBookError({required this.error, required this.pageIndex});
 
-  /// What the image provider threw.
+  /// What the image provider threw, or what a `PageWaiting` got.
   final Object error;
 
-  /// The page whose image failed.
+  /// The page that failed.
   final int pageIndex;
 }
 

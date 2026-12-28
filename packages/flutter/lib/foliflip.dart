@@ -5,3 +5,4 @@ export 'src/book.dart'
     show Book, BookError, BookImage, BookPage, Hotspot, parseBook, resolveUrl;
 export 'src/flip_book.dart' show FlipBook, FlipBookController;
 export 'src/options.dart';
+export 'src/waiting.dart' show PageWaiting;
