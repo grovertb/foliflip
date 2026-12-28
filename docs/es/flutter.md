@@ -4,7 +4,7 @@
 
 Un widget escrito en Dart, no una página web dentro de la app. No tiene dependencias, y no necesita Material ni Cupertino.
 
-> Versión inicial, todavía no está en pub.dev. Probada en dos teléfonos Android, a 60 y 120 Hz, pero todavía no en un iPhone ni con un lector de pantalla.
+> Versión inicial, todavía no está en pub.dev. Probada en dos teléfonos Android, a 60 y 120 Hz, y en uno también con TalkBack. Todavía no en un iPhone.
 
 ## Instalar
 

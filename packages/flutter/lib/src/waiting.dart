@@ -165,6 +165,11 @@ class PageNumber extends StatelessWidget {
   );
 }
 
+/// The button to try again was touched, and it is about to go away.
+class TryingAgain extends Notification {
+  const TryingAgain();
+}
+
 /// The button to try again, under the number of the page.
 class RetryButton extends StatelessWidget {
   const RetryButton({super.key, required this.label, required this.onTap});
@@ -185,7 +190,10 @@ class RetryButton extends StatelessWidget {
           label: label,
           sortKey: const OrdinalSortKey(3),
           radius: 22,
-          onTap: onTap,
+          onTap: () {
+            const TryingAgain().dispatch(context);
+            onTap();
+          },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: ConstrainedBox(

@@ -113,9 +113,23 @@ void main() {
         find.semantics.byLabel('Try again'),
         containsSemantics(isButton: true, hasTapAction: true),
       );
+      final sent = <Object?>[];
+      t.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+        SystemChannels.accessibility,
+        (message) async => sent.add(message),
+      );
       await t.tap(again);
       await t.pumpAndSettle();
       expect(again, findsNothing);
+      // The button goes away, and a screen reader would lose its place.
+      final page = find.semantics.byLabel('Page 1 of 3').evaluate().single;
+      expect(sent, [
+        {'type': 'focus', 'nodeId': page.id, 'data': <String, dynamic>{}},
+      ]);
+      t.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+        SystemChannels.accessibility,
+        null,
+      );
       fail('p1-1600.webp');
       await t.pumpAndSettle();
       expect(errors, hasLength(2));

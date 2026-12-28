@@ -4,7 +4,7 @@
 
 A widget written in Dart, not a web view. It has no dependencies, and needs neither Material nor Cupertino.
 
-> Early version, not on pub.dev yet. Tried on two Android phones, at 60 and 120 Hz, but not yet on an iPhone or with a screen reader.
+> Early version, not on pub.dev yet. Tried on two Android phones, at 60 and 120 Hz, one of them also with TalkBack. Not yet on an iPhone.
 
 ## Install
 
