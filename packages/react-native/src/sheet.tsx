@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
 import { isRight, spreadOf, zOf, type Layout } from './layout.ts';
@@ -13,6 +13,7 @@ interface SheetProps {
   current: boolean;
   /** "Page 3 of 40". */
   name: string;
+  named: Ref<ComponentRef<typeof View>>;
   children: ReactNode;
 }
 
@@ -21,7 +22,7 @@ interface SheetProps {
  * is hidden. The page undoes the rotation, so a single rectangular clip cuts it. It
  * never changes parent, so what the page holds stays alive.
  */
-export function Sheet({ index, layout, turn, current, name, children }: SheetProps) {
+export function Sheet({ index, layout, turn, current, name, named, children }: SheetProps) {
   const { W, H } = layout;
   const right = isRight(layout, index);
 
@@ -45,13 +46,14 @@ export function Sheet({ index, layout, turn, current, name, children }: SheetPro
   const D = cutSize(layout);
   return (
     <Animated.View
-      style={[styles.box, { width: D, height: D }, clip, order]}
+      // All of them lie in the same place, and then Android reads the tallest first.
+      style={[styles.box, { width: D, height: D + ((index + layout.lead + 1) % 2) }, clip, order]}
       pointerEvents="box-none"
       accessibilityElementsHidden={!current}
       importantForAccessibility={current ? 'auto' : 'no-hide-descendants'}>
       <Animated.View style={[styles.box, styles.paper, { width: W, height: H }, page]}>
         {/* Screen readers cannot name a group in every phone, so the page begins with its name. */}
-        <View accessible accessibilityLabel={name} pointerEvents="none" style={StyleSheet.absoluteFill} />
+        <View ref={named} accessible accessibilityLabel={name} pointerEvents="none" style={StyleSheet.absoluteFill} />
         {children}
         <View pointerEvents="none" style={[styles.spine, { left: right ? 0 : W * 0.93, width: W * 0.07 }, right ? shades.right : shades.left]} />
         <Animated.View pointerEvents="none" style={[styles.box, strip(layout), shades.under, under]} />

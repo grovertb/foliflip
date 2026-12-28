@@ -7,6 +7,8 @@ interface Props {
   previous: string;
   next: string;
   status: string;
+  /** A new page number is not announced. */
+  quiet: boolean;
   rtl: boolean;
   canPrev: boolean;
   canNext: boolean;
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** Previous, page number and next, between the buttons of the zoom. */
-export function Controls({ name, previous, next, status, rtl, canPrev, canNext, advance, zoom }: Props) {
+export function Controls({ name, previous, next, status, quiet, rtl, canPrev, canNext, advance, zoom }: Props) {
   const button = (label: string, enabled: boolean, press: () => void, icon: ReactNode) => (
     // Not `disabled`: a screen reader would lose its place at the last page.
     <Pressable
@@ -31,7 +33,8 @@ export function Controls({ name, previous, next, status, rtl, canPrev, canNext, 
   const turn = (step: 1 | -1, label: string, enabled: boolean) =>
     button(label, enabled, () => advance(step), <View style={[styles.arrow, { transform: [{ rotate: step > 0 === rtl ? '-135deg' : '45deg' }] }]} />);
   return (
-    <View style={[styles.bar, zoom && styles.full, rtl && styles.reverse]}>
+    // Android must keep the bar as a view: it reads its buttons in its direction.
+    <View collapsable={false} style={[styles.bar, zoom && styles.full, rtl && styles.reverse]}>
       {zoom && button(zoom.out, zoom.scale > 1, () => zoom.step(-1), <View style={styles.line} />)}
       {turn(-1, previous, canPrev)}
       <View
@@ -40,10 +43,11 @@ export function Controls({ name, previous, next, status, rtl, canPrev, canNext, 
         accessibilityRole="adjustable"
         accessibilityLabel={name}
         accessibilityValue={{ text: status }}
-        accessibilityLiveRegion="polite"
+        accessibilityLiveRegion={quiet ? 'none' : 'polite'}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => advance(e.nativeEvent.actionName === 'increment' ? 1 : -1)}>
-        <Text style={styles.status}>{status}</Text>
+        {/* Android would stop again on it. */}
+        <Text importantForAccessibility="no" style={styles.status}>{status}</Text>
       </View>
       {turn(1, next, canNext)}
       {zoom && button(zoom.in, zoom.scale < MAX, () => zoom.step(1), <><View style={styles.line} /><View style={[styles.line, styles.upright]} /></>)}
@@ -57,8 +61,8 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', direction: 'ltr', alignSelf: 'center', alignItems: 'center', gap: 12, marginVertical: 8, borderRadius: 22, backgroundColor: '#fdfcf8' },
   // The five fit in a phone of 320 points.
   full: { gap: 2 },
-  reverse: { flexDirection: 'row-reverse' },
-  button: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  reverse: { direction: 'rtl' },
+  button: { direction: 'ltr', width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   pressed: { backgroundColor: '#8883' },
   off: { opacity: 0.35 },
   arrow: { width: 11, height: 11, borderTopWidth: 2, borderRightWidth: 2, borderColor: INK },

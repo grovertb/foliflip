@@ -4,7 +4,7 @@
 
 Un componente nativo, no una página web dentro de la app. El giro corre en el hilo de la interfaz, con Reanimated 4. Si tu app no puede usarlo, hay [una receta con un WebView](recetas.md#un-webview-en-react-native).
 
-> Versión inicial, todavía no está en npm. Probada en dos teléfonos Android, a 60 y 120 Hz, pero todavía no en un iPhone ni con un lector de pantalla.
+> Versión inicial, todavía no está en npm. Probada en dos teléfonos Android, a 60 y 120 Hz, y en uno también con TalkBack. Todavía no en un iPhone.
 
 ## Instalar
 
@@ -238,7 +238,8 @@ Pellizco, doble toque y dos botones, hasta 4 veces. Mientras está ampliado, un 
 ## Accesibilidad
 
 - Un lector de pantalla encuentra las páginas abiertas, cada una con su nombre, "Page 3 of 40", su `alt`, su `text` y sus zonas. Las demás están ocultas.
-- Con `spread="auto"`, muestra una sola página mientras VoiceOver o TalkBack está activo: con dos lado a lado, el teléfono decide cuál se lee primero. Si fijas `"double"`, prueba ese orden en un teléfono.
+- Con `spread="auto"`, muestra una sola página mientras VoiceOver o TalkBack está activo: dos lado a lado son muy pequeñas para algunas personas. Si fijas `"double"`, Android las lee en orden; en un iPhone no se ha probado.
+- Un enlace a otra página y el botón para reintentar llevan el lector de pantalla al nombre de la página.
 - El número de página se ajusta: desliza arriba o abajo sobre él para pasar la hoja. El nuevo número se anuncia.
 - Con movimiento reducido, el giro es un fundido corto y el zoom no se desliza. La hoja sigue al dedo igual.
 - Lo que hay en `renderPage` es tuyo: ponles nombre a sus botones.
