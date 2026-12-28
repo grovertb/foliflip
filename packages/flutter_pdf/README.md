@@ -2,7 +2,7 @@
 
 Opens a PDF in [foliflip](https://github.com/grovertb/foliflip/blob/main/packages/flutter/README.md), with the reader of the system. The file is not uploaded, and there is nothing else to install.
 
-> Not on pub.dev yet. Tried on Android 12 and 16, in an emulator. **The iPhone part is written but has never been compiled or tried.**
+> Not on pub.dev yet. Tried on a phone with Android 13 and on emulators with Android 12 and 16. **The iPhone part is written but has never been compiled or tried.**
 >
 > ```yaml
 > dependencies:

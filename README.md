@@ -6,8 +6,6 @@ Page-flip viewer for the web. Pages can be images or live HTML, with working lin
 
 ![A page of a tool catalogue lifts from its corner, folds and turns](docs/assets/demo.gif)
 
-> Not on npm yet. Until the first release, [build it from the source](#development).
-
 ```sh
 npm install foliflip
 ```
@@ -34,7 +32,7 @@ The container needs its own height. For pages made of images, with places to tap
 
 **Not included:** curved paper, hard covers, sound.
 
-**Tested on:** Xiaomi 11 Ultra, Android 13, Chrome 159, with TalkBack, and iPhone 14 Pro, Safari, only turning pages. December 2026. The React Native and Flutter versions, on two Android phones, at 60 and 120 Hz, and on no iPhone yet. Their packages for PDF files, only on emulators with Android 12 and 16.
+**Tested on:** Xiaomi 11 Ultra, Android 13, Chrome 159, with TalkBack, and iPhone 14 Pro, Safari, only turning pages. December 2026. The React Native and Flutter versions, on two Android phones, at 60 and 120 Hz, and on no iPhone yet. Their packages for PDF files, on the Xiaomi and on emulators with Android 12 and 16.
 
 ## Packages
 
@@ -49,7 +47,7 @@ The container needs its own height. For pages made of images, with places to tap
 | [`foliflip_pdf` for Flutter](packages/flutter_pdf/README.md) | Opens a PDF in Flutter, with the reader of the phone. On iPhone it is written, but not tried | |
 | [`@foliflip/fold`](packages/fold/README.md) | Only the geometry and the spring | 0.8 kB |
 
-Compressed with gzip. Made for Chrome 102, Safari 15.5 and Firefox 112 or later; for PDF files in a browser, Chrome 125, Safari 18 and Firefox 126. The automatic tests run in current versions of the three.
+Compressed with gzip. Made for Chrome 102, Safari 15.5 and Firefox 112 or later; for PDF files in a browser, Chrome 126, Safari 18 and Firefox 126. The automatic tests run in current versions of the three.
 
 Tried with TalkBack, not yet with VoiceOver. Everything works with a keyboard: [accessibility](docs/accessibility.md).
 

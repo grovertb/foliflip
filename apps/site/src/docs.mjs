@@ -67,8 +67,6 @@ export function docs(root, highlight) {
     });
     // The header already has the link to the other language.
     const html = marked.parse(source.replace(/^\[(In English|En español)\]\([^)]+\)\.?[ \n]?/m, ''));
-    // Until the first release, the commands of the page do not work yet. Some pages already say it.
-    const soon = /npm install/.test(source) && !/not on npm yet|no está en npm/.test(source) ? `${t.code.soon} [${t.code.source}](${REPO}#development).` : '';
     const title = /^# (.+)$/m.exec(source)[1];
     const first = marked.lexer(source).find((k) => k.type === 'paragraph' && !/^\[(In English|En español)\]/.test(k.text));
     const description = (first ? words(first.tokens) : t.description).replace(/\s+/g, ' ').slice(0, 158);
@@ -79,8 +77,8 @@ export function docs(root, highlight) {
     const menu = `<nav aria-label="${t.doc.nav}">${groups}</nav>`;
     const raw = `${it.path.replace(/\/$/, '')}.md`;
     const body = `<div class="docs"><details class="menu"><summary>${t.doc.menu}</summary>${menu}</details><aside>${menu}</aside>
-<main id="content"><article>${soon ? html.replace('</h1>', `</h1><div class="soon">${marked.parse(soon)}</div>`) : html}</article><p class="edit"><a href="${REPO}/edit/main/${it.file}">${t.doc.edit}</a><a href="${raw}">${t.doc.raw}</a></p></main></div>`;
-    const markdown = (soon ? source.replace(/^# .+$/m, (h) => `${h}\n\n${soon}`) : source).replace(/\]\(([^)]+)\)/g, (_, href) => {
+<main id="content"><article>${html}</article><p class="edit"><a href="${REPO}/edit/main/${it.file}">${t.doc.edit}</a><a href="${raw}">${t.doc.raw}</a></p></main></div>`;
+    const markdown = source.replace(/\]\(([^)]+)\)/g, (_, href) => {
       const to = follow(href, it.file);
       return `](${to.startsWith('/') ? SITE + to.replace(/\/(#.*)?$/, '.md$1') : to})`;
     });

@@ -165,7 +165,7 @@ npm install @foliflip/react-native-pdf
 
 Hasta la primera versión, suma `--filter @foliflip/react-native-pdf` al empaquetar, e instala también su archivo.
 
-> Probado en emuladores con Android 12 y 16. **En iPhone está escrito, pero nunca se compiló ni se probó.**
+> Probado en un teléfono con Android 13 y en emuladores con Android 12 y 16. **En iPhone está escrito, pero nunca se compiló ni se probó.**
 
 ```tsx
 import { FlipBook } from '@foliflip/react-native';

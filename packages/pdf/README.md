@@ -1,6 +1,6 @@
 # @foliflip/pdf
 
-Opens a PDF in [FoliFlip](https://github.com/grovertb/foliflip/blob/main/README.md), in the browser. The file is not uploaded. Phone apps have packages of their own, for [React Native](https://github.com/grovertb/foliflip/blob/main/packages/react-native-pdf/README.md) and [Flutter](https://github.com/grovertb/foliflip/blob/main/packages/flutter_pdf/README.md).
+Opens a PDF in [FoliFlip](https://github.com/grovertb/foliflip/blob/main/README.md), in the browser. The file is not uploaded. For phone apps, see the guides of [React Native](https://github.com/grovertb/foliflip/blob/main/docs/react-native.md) and [Flutter](https://github.com/grovertb/foliflip/blob/main/docs/flutter.md).
 
 ```sh
 npm install foliflip @foliflip/pdf pdfjs-dist
@@ -76,16 +76,19 @@ The sheet has the proportions of the first page. Pages with others are centered 
 `cause` has the error of PDF.js, to investigate. Its names and texts change with its versions.
 
 ```ts
-import { openPdf, PdfError, type OpenPdfOptions } from '@foliflip/pdf';
+import { openPdf, PdfError, type OpenPdfOptions, type PdfFile } from '@foliflip/pdf';
 
-export async function openOrAsk(file: Blob, options: OpenPdfOptions) {
+export async function openOrAsk(file: Blob, options: OpenPdfOptions): Promise<PdfFile | undefined> {
   try {
     return await openPdf(file, options);
   } catch (error) {
     if (!(error instanceof PdfError)) throw error;
-    if (!error.reason.startsWith('password')) return alert('That file could not be opened.');
+    if (!error.reason.startsWith('password')) {
+      alert('That file could not be opened.');
+      return;
+    }
     const password = prompt(error.reason === 'password-wrong' ? 'Try another password' : 'Password');
-    return password ? openPdf(file, { ...options, password }) : undefined;
+    return password ? openOrAsk(file, { ...options, password }) : undefined;
   }
 }
 ```
@@ -113,6 +116,6 @@ If you call `source.renderPage` from your own function, pass on the third argume
 
 ## Browsers
 
-Chrome 125, Safari 18 and Firefox 126, or later. In older ones `openPdf` fails with the reason `old-browser`.
+Chrome 126, Safari 18 and Firefox 126, or later. In older ones `openPdf` fails with the reason `old-browser`.
 
 The words of each page are there for screen readers, unseen. A scanned PDF has none: say what it shows somewhere else.

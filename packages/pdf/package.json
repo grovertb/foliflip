@@ -1,7 +1,6 @@
 {
   "name": "@foliflip/pdf",
   "version": "0.9.0",
-  "private": true,
   "description": "Opens a PDF in the FoliFlip viewer, in the browser and without uploading it.",
   "keywords": ["pdf", "pdf-viewer", "flipbook", "page-flip", "pdfjs"],
   "license": "MIT",

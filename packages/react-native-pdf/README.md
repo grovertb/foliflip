@@ -2,7 +2,7 @@
 
 Opens a PDF in [@foliflip/react-native](https://github.com/grovertb/foliflip/blob/main/packages/react-native/README.md), with the reader of the phone: `PdfRenderer` on Android and PDFKit on iPhone. There is nothing else to download, and the file is not uploaded.
 
-> Early version, not on npm yet. Tried on emulators with Android 12 and 16. **The iPhone part is written, but it has never been compiled or tried.**
+> Early version, not on npm yet. Tried on a phone with Android 13 and on emulators with Android 12 and 16. **The iPhone part is written, but it has never been compiled or tried.**
 
 React Native 0.80 or later, with the new architecture, and `compileSdkVersion` 35 or later, that its template already has.
 

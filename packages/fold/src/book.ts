@@ -62,7 +62,7 @@ const scheme = (url: string) => /^([a-z][a-z0-9+.-]*):/i.exec(url)?.[1]!.toLower
 // Browsers drop some of these characters, so "java\nscript:" would work.
 const odd = (url: string) => !url || /^https?:(?!\/\/)/i.test(url) || /[\s\\\u0000-\u001f\u007f]/.test(url) || url.startsWith('//');
 
-/** Returns the link when its scheme is allowed, or null. */
+/** @internal It can change. Returns the link when its scheme is allowed, or null. */
 export function safeHref(href: string): string | null {
   const s = scheme(href);
   return odd(href) || (s && !SCHEMES.includes(s)) ? null : href;

@@ -97,7 +97,7 @@ Widget pages(List<String> pages) => FlipBook(
 );
 ```
 
-None of these packages is published yet: the guides say how to use them from a copy of the repository. The ones for PDF files were only tried on emulators with Android 12 and 16. Tell the user that their iPhone part is written but has never been compiled or tried.
+The packages for React Native and Flutter are not published yet: the guides say how to use them from a copy of the repository. The ones for PDF files were tried on a phone with Android 13 and on emulators with Android 12 and 16. Tell the user that their iPhone part is written but has never been compiled or tried.
 
 ## Frequent mistakes
 

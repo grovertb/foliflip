@@ -237,8 +237,6 @@ code, pre { font-family: var(--mono); font-size: .9em; }
 .docs main { padding: 48px clamp(20px, 5vw, 80px) 88px; }
 article { max-width: 46rem; }
 article > * + * { margin-top: 18px; }
-.soon { padding: 14px 18px; border-radius: 6px; background: var(--canary, #ffc72c); color: var(--ink); }
-.soon a { color: inherit; }
 article h1 { font-size: clamp(2.4rem, 5vw, 3.9rem); margin-bottom: 30px; overflow-wrap: anywhere; }
 article h2 { margin-top: 56px; font-size: 1.95rem; line-height: 1.1; }
 article h3 { margin-top: 36px; font-size: 1.35rem; line-height: 1.2; }

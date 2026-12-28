@@ -81,6 +81,7 @@ The smallest image shows while the right one arrives, and before it, the number 
 import { createFlipBook, type Book } from 'foliflip';
 import { hotspots } from 'foliflip/hotspots';
 import { zoom } from 'foliflip/zoom';
+import 'foliflip/style.css';
 
 export const open = (element: HTMLElement, book: Book) =>
   createFlipBook(element, { book, plugins: [zoom(), hotspots()] });
