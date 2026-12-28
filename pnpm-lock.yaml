@@ -274,11 +274,10 @@ importers:
         version: 19.3.1(react@19.3.1)
 
   packages/react-native:
-    dependencies:
+    devDependencies:
       '@foliflip/fold':
         specifier: workspace:*
         version: link:../fold
-    devDependencies:
       '@types/react':
         specifier: ^19.0.0
         version: 19.3.4
@@ -326,7 +325,7 @@ importers:
         version: 19.3.1(react@19.3.1)
 
   packages/web:
-    dependencies:
+    devDependencies:
       '@foliflip/fold':
         specifier: workspace:*
         version: link:../fold

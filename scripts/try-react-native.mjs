@@ -34,7 +34,7 @@ mkdirSync(dirname(app), { recursive: true });
 run(`npx -y ${CLI} init FoliFlipExample --version ${version} --package-name com.foliflip.example --directory "${basename(app)}" --pm npm --skip-install --skip-git-init`, dirname(app));
 
 const packed = join(app, 'packed');
-const ours = ['fold', 'react-native', ...(pdf ? ['react-native-pdf'] : [])];
+const ours = ['react-native', ...(pdf ? ['react-native-pdf'] : [])];
 run(`${pnpm} ${ours.map((it) => `--filter @foliflip/${it}`).join(' ')} pack --pack-destination "${packed}"`, root);
 // The name goes before the version: foliflip-react-native-0.1.0.tgz.
 const file = (name) => `file:packed/${readdirSync(packed).find((it) => it.startsWith(`foliflip-${name}-`) && /\d/.test(it[name.length + 10]))}`;

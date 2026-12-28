@@ -21,13 +21,13 @@ Until the first release, pack it from a copy of the repository:
 ```sh
 pnpm install
 pnpm build
-pnpm --filter @foliflip/fold --filter @foliflip/react-native pack --pack-destination "$PWD/packed"
+pnpm --filter @foliflip/react-native pack --pack-destination "$PWD/packed"
 ```
 
-In your app, install the two files, and the other three packages as above:
+In your app, install that file, and the other three packages as above:
 
 ```sh
-npm install ../foliflip/packed/foliflip-fold-0.9.0.tgz ../foliflip/packed/foliflip-react-native-0.1.0.tgz
+npm install ../foliflip/packed/foliflip-react-native-0.1.0.tgz
 ```
 
 ## First example

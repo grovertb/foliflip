@@ -1,6 +1,7 @@
 {
   "name": "@foliflip/fold",
   "version": "0.9.0",
+  "private": true,
   "description": "Page fold geometry and spring for FoliFlip. Pure functions, no dependencies.",
   "keywords": ["page-flip", "page-turn", "flipbook", "geometry", "worklet"],
   "license": "MIT",

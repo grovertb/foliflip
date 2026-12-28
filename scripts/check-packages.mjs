@@ -24,7 +24,7 @@ const pnpm = process.env.npm_config_user_agent?.startsWith('pnpm') ? 'pnpm' : `n
 
 try {
   mkdirSync(app);
-  run(`${pnpm} --filter "./packages/*" pack --pack-destination "${packed}"`, root);
+  run(`${pnpm} --filter "./packages/*" --filter "!@foliflip/fold" pack --pack-destination "${packed}"`, root);
   const files = {};
   for (const file of readdirSync(packed)) {
     const path = join(packed, file);
@@ -37,6 +37,9 @@ try {
     files[name] = path;
     for (const field of ['homepage', 'bugs', 'repository', 'license']) if (!fields[field]) fail(`${name} has no "${field}"`);
     if (manifest.includes('"workspace:')) fail(`${name} has "workspace:" and could not be installed`);
+    // It goes inside the ones that use it.
+    if (fields.dependencies?.['@foliflip/fold']) fail(`${name} needs @foliflip/fold, that is not published`);
+    for (const it of globSync('package/dist/**/*.{js,ts}', { cwd: dir })) if (/(from|import\()\s*["']@foliflip\/fold/.test(readFileSync(join(dir, it), 'utf8'))) fail(`${name}: ${it} asks for @foliflip/fold, that is not published`);
     for (const needed of ['LICENSE', 'README.md', 'dist']) if (!readdirSync(join(dir, 'package')).includes(needed)) fail(`${name} has no ${needed}`);
     run(`npx publint "${join(dir, 'package')}" --strict`, root);
     // Only modules, on purpose: require() of ESM works since Node 20.19.
@@ -51,8 +54,8 @@ try {
   for (const [name, it] of Object.entries(await import(new URL('../packages/fold/dist/index.js', import.meta.url))))
     if (typeof it === 'function' && !/\{\s*["']worklet["'];/.test(String(it))) fail(`@foliflip/fold: ${name} is not a worklet`);
   // The turn too: what loses its mark in the build would crash the app.
-  const marks = (files) => files.reduce((sum, file) => sum + (readFileSync(join(root, 'packages/react-native', file), 'utf8').match(/^\s*["']worklet["'];/gm)?.length ?? 0), 0);
-  if (marks(readdirSync(join(root, 'packages/react-native/src')).map((file) => `src/${file}`)) !== marks(['dist/index.js'])) fail('@foliflip/react-native: some worklets lost their mark');
+  const marks = (files) => files.reduce((sum, file) => sum + (readFileSync(join(root, 'packages', file), 'utf8').match(/^\s*["']worklet["'];/gm)?.length ?? 0), 0);
+  if (marks([...readdirSync(join(root, 'packages/react-native/src')).map((file) => `react-native/src/${file}`), 'fold/dist/index.js']) !== marks(['react-native/dist/index.js'])) fail('@foliflip/react-native: some worklets lost their mark');
   // Its native code goes in the package, without what a build leaves next to it.
   const pdf = globSync('foliflip-react-native-pdf-*/package/**/*.*', { cwd: work }).map((it) => it.replaceAll('\\', '/').split('/package/')[1]);
   for (const needed of ['FoliflipPdf.podspec', 'android/build.gradle', 'android/src/main/java/com/foliflip/pdf/FoliflipPdfPackage.kt', 'ios/FoliflipPdf.mm', 'spec/NativeFoliflipPdf.ts', 'spec/FoliflipPdfPageNativeComponent.ts']) if (!pdf.includes(needed)) fail(`@foliflip/react-native-pdf has no ${needed}`);
@@ -71,14 +74,12 @@ try {
 import { hotspots } from 'foliflip/hotspots';
 import { zoom } from 'foliflip/zoom';
 import 'foliflip/style.css';
-import { fold } from '@foliflip/fold';
 import { openPdf, PdfError } from '@foliflip/pdf';
 import { BookError, FlipBook, parseBook as parse, type FlipBookController } from '@foliflip/react';
 
 export const book: Book = parseBook({});
 export const viewer = createFlipBook(document.body, { book, plugins: [zoom(), hotspots()] });
 export const pdf = openPdf('a.pdf', { workerSrc: '', assetsUrl: '' });
-export const x: number = fold(1, 1, 1, 0, 0, 1).t;
 export const reason = (e: unknown) => (e instanceof PdfError ? e.reason : e instanceof BookError ? e.path : '');
 export const seen = (c: FlipBookController) => [c.visiblePages, parse({}).format === 1];
 // @ts-expect-error it needs a book, or pageCount and renderPage
@@ -111,7 +112,7 @@ export const reason = (e: unknown) => (e instanceof PdfError ? e.reason : '');
     `import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { FlipBook } from '@foliflip/react';
-await Promise.all(['foliflip', 'foliflip/zoom', 'foliflip/hotspots', '@foliflip/fold', '@foliflip/fold/book', '@foliflip/pdf'].map((it) => import(it)));
+await Promise.all(['foliflip', 'foliflip/zoom', 'foliflip/hotspots', '@foliflip/pdf'].map((it) => import(it)));
 const html = renderToString(createElement(FlipBook, { pageCount: 2, renderPage: (i) => 'Page number ' + i }));
 if (!html.includes('Page number 1')) throw new Error('the server sent no pages: ' + html);
 `,

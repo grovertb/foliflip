@@ -20,7 +20,6 @@ export const PAGES = [
   ['packages/pdf/README.md', '/docs/packages/pdf/', '@foliflip/pdf', 'packages'],
   ['packages/react-native-pdf/README.md', '/docs/packages/react-native-pdf/', '@foliflip/react-native-pdf', 'packages'],
   ['packages/flutter_pdf/README.md', '/docs/packages/flutter-pdf/', 'foliflip_pdf', 'packages'],
-  ['packages/fold/README.md', '/docs/packages/fold/', '@foliflip/fold', 'packages'],
   ['docs/es/empezar.md', '/docs/es/empezar/', 'Empezar', 'start', 'docs/getting-started.md'],
   ['docs/es/recetas.md', '/docs/es/recetas/', 'Vue, Svelte, Angular y más', 'start', 'docs/recipes.md'],
   ['docs/es/react-native.md', '/docs/es/react-native/', 'React Native', 'mobile', 'docs/react-native.md'],

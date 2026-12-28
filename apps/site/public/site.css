@@ -169,15 +169,15 @@ code, pre { font-family: var(--mono); font-size: .9em; }
 /* Fan of packages by weight */
 .fan > div { display: grid; gap: 22px; }
 .fan ul { position: relative; height: 640px; margin: 20px 0 0; view-timeline: --fan block; }
-.fan li { --r: -54deg; position: absolute; left: calc(50% - 88px); bottom: 20px; width: 176px; height: 84%; transform-origin: 50% calc(100% - 28px); rotate: var(--r); }
-.fan li:nth-child(2) { --r: -36deg; } .fan li:nth-child(3) { --r: -18deg; } .fan li:nth-child(4) { --r: 0deg; } .fan li:nth-child(5) { --r: 18deg; } .fan li:nth-child(6) { --r: 36deg; } .fan li:nth-child(7) { --r: 54deg; }
+.fan li { --r: -45deg; position: absolute; left: calc(50% - 88px); bottom: 20px; width: 176px; height: 84%; transform-origin: 50% calc(100% - 28px); rotate: var(--r); }
+.fan li:nth-child(2) { --r: -27deg; } .fan li:nth-child(3) { --r: -9deg; } .fan li:nth-child(4) { --r: 9deg; } .fan li:nth-child(5) { --r: 27deg; } .fan li:nth-child(6) { --r: 45deg; }
 .fan li a { display: flex; flex-direction: column; height: 100%; padding: 16px 12px 0 14px; border-radius: 14px; background: var(--card); color: var(--on, var(--ink)); box-shadow: -3px 4px 14px #2a103059; text-decoration: none; transition: translate .35s var(--ease); }
 .fan li a::after { content: ""; position: absolute; left: 50%; bottom: 20px; width: 16px; height: 16px; border-radius: 50%; translate: -50% 0; background: radial-gradient(circle at 35% 30%, #fff3c4, #d9a21b 45%, #7c5408); }
 .fan b { font-size: 3.1rem; line-height: 1; letter-spacing: -.05em; }
 .fan small { font-size: 1rem; letter-spacing: 0; }
 .fan strong { margin-top: 10px; font-size: .9rem; line-height: 1.2; }
 .fan li span { max-width: 98px; margin-top: 4px; font-size: .9rem; line-height: 1.25; }
-.fan .fold { --card: #fff; } .fan .css { --card: var(--sky); } .fan .spots { --card: var(--viridian); --on: var(--mint); } .fan .viewer { --card: var(--canary); } .fan .zoom { --card: var(--tomato); } .fan .react { --card: #8f6fe8; --on: #fff; } .fan .pdf { --card: var(--ink); --on: #fff; }
+.fan .css { --card: var(--sky); } .fan .spots { --card: var(--viridian); --on: var(--mint); } .fan .viewer { --card: var(--canary); } .fan .zoom { --card: var(--tomato); } .fan .react { --card: #8f6fe8; --on: #fff; } .fan .pdf { --card: var(--ink); --on: #fff; }
 .fan .react { --card: #6b47cf; }
 .fan .note { max-width: 40em; margin-top: 64px; }
 @media (hover: hover) { .fan li a:hover { translate: 0 -26px; } }
