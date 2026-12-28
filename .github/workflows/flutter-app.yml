@@ -1,9 +1,11 @@
 name: Flutter app
-# Slow, so only for what can break it. The rest of the package is checked in ci.yml.
+# Slow, so only for what can break it. The rest of the packages is checked in ci.yml.
+# foliflip_pdf only runs on Android: its iPhone part has not been tried yet.
 on:
   pull_request:
     paths:
       - packages/flutter/**
+      - packages/flutter_pdf/**
       - .github/workflows/flutter-app.yml
   workflow_dispatch:
 permissions: {}
@@ -45,6 +47,13 @@ jobs:
     timeout-minutes: 40
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [flutter, flutter_pdf]
+    defaults:
+      run:
+        working-directory: packages/${{ matrix.package }}/example
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,7 +67,8 @@ jobs:
           flutter-version: 3.44.0
           cache: true
       - run: flutter pub get
-      - run: flutter test # the same steps without a device, which fail faster
+      - if: matrix.package == 'flutter'
+        run: flutter test # the same steps without a device, which fail faster
       - run: flutter build apk --release
       - name: Let the emulator use KVM
         run: |
@@ -70,5 +80,5 @@ jobs:
           api-level: 35
           arch: x86_64
           disable-animations: false # without them the pages fade instead of folding
-          working-directory: packages/flutter/example
+          working-directory: packages/${{ matrix.package }}/example
           script: flutter test integration_test -d emulator-5554

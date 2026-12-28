@@ -6,7 +6,7 @@ body:
     id: package
     attributes:
       label: Package
-      options: [foliflip, '@foliflip/react', '@foliflip/pdf', '@foliflip/fold', '@foliflip/react-native', Flutter]
+      options: [foliflip, '@foliflip/react', '@foliflip/pdf', '@foliflip/fold', '@foliflip/react-native', '@foliflip/react-native-pdf', Flutter, 'Flutter, foliflip_pdf']
     validations:
       required: true
   - type: input
