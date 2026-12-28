@@ -1,10 +1,6 @@
 # @foliflip/fold
 
-Page fold geometry and a closed-form spring. Pure functions, no dependencies, under 1 kB. `fold` and `spring` carry their own `'worklet'` directive, so Reanimated can run them on the UI thread.
-
-```sh
-npm install @foliflip/fold
-```
+Page fold geometry, a closed-form spring and the check of a book. It is not on npm: each package that uses it carries its own copy inside, put there by its build. The Flutter version has the same in Dart, and both are checked with the numbers of [`vectors`](../../vectors).
 
 ```ts
 import { fold, spring } from '@foliflip/fold';

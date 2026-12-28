@@ -32,12 +32,6 @@
   },
   "size-limit": [
     {
-      "name": "@foliflip/fold",
-      "path": "packages/fold/dist/fold.min.js",
-      "limit": "1 kB",
-      "gzip": true
-    },
-    {
       "name": "foliflip",
       "path": "packages/web/dist/foliflip.min.js",
       "limit": "9.6 kB",
@@ -70,7 +64,7 @@
     {
       "name": "@foliflip/react-native",
       "path": "packages/react-native/dist-test/react-native.min.js",
-      "limit": "10.1 kB",
+      "limit": "12.3 kB",
       "gzip": true
     },
     {

@@ -36,9 +36,6 @@
     "build": "tsdown",
     "test": "vitest run"
   },
-  "dependencies": {
-    "@foliflip/fold": "workspace:*"
-  },
   "peerDependencies": {
     "react": ">=19.0.0",
     "react-native": ">=0.80.0",
@@ -47,6 +44,7 @@
     "react-native-worklets": ">=0.5.0"
   },
   "devDependencies": {
+    "@foliflip/fold": "workspace:*",
     "@types/react": "^19.0.0",
     "@types/react-test-renderer": "^19.3.1",
     "react": "^19.0.0",

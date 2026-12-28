@@ -22,5 +22,5 @@
   "unpkg": "./dist/foliflip.min.js",
   "jsdelivr": "./dist/foliflip.min.js",
   "scripts": { "build": "tsdown && node build-css.mjs" },
-  "dependencies": { "@foliflip/fold": "workspace:*" }
+  "devDependencies": { "@foliflip/fold": "workspace:*" }
 }

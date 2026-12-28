@@ -27,6 +27,5 @@ npm install foliflip
 | [`@foliflip/react-native-pdf`](packages/react-native-pdf/README.md) | Abre un PDF en React Native, con el lector del teléfono. En iPhone está escrito, pero sin probar |
 | [`foliflip` para Flutter](packages/flutter/README.md) | Widget de Flutter. Versión inicial |
 | [`foliflip_pdf` para Flutter](packages/flutter_pdf/README.md) | Abre un PDF en Flutter, con el lector del teléfono. En iPhone está escrito, pero sin probar |
-| [`@foliflip/fold`](packages/fold/README.md) | Solo el cálculo del doblez |
 
 No incluye papel curvo, tapas duras ni sonido. MIT © Grover Trujillo Benites y colaboradores.
