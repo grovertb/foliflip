@@ -994,23 +994,35 @@ class _Page extends StatelessWidget {
         explicitChildNodes: true,
         label: label,
         sortKey: OrdinalSortKey(index.toDouble()),
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          // An edge for white pages, and the shade of the spine.
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0x22000000), width: 0.5),
-            gradient: LinearGradient(
-              begin: right ? Alignment.centerLeft : Alignment.centerRight,
-              end: right ? Alignment.centerRight : Alignment.centerLeft,
-              colors: const [Color(0x33000000), Color(0x00000000)],
-              stops: const [0, 0.07],
-            ),
-          ),
-          child: ColoredBox(
-            color: _paper,
-            child: DefaultTextStyle.merge(
-              style: const TextStyle(color: _ink),
-              child: child,
+        // The button to try again goes away: a screen reader would lose its
+        // place, so it goes to the name of the page.
+        child: Builder(
+          builder: (context) => NotificationListener<TryingAgain>(
+            onNotification: (_) {
+              context.findRenderObject()!.sendSemanticsEvent(
+                const FocusSemanticEvent(),
+              );
+              return true;
+            },
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              // An edge for white pages, and the shade of the spine.
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0x22000000), width: 0.5),
+                gradient: LinearGradient(
+                  begin: right ? Alignment.centerLeft : Alignment.centerRight,
+                  end: right ? Alignment.centerRight : Alignment.centerLeft,
+                  colors: const [Color(0x33000000), Color(0x00000000)],
+                  stops: const [0, 0.07],
+                ),
+              ),
+              child: ColoredBox(
+                color: _paper,
+                child: DefaultTextStyle.merge(
+                  style: const TextStyle(color: _ink),
+                  child: child,
+                ),
+              ),
             ),
           ),
         ),
