@@ -286,9 +286,9 @@ test.describe('a connection that fails', () => {
       return { why, last: seen.at(-1)!, wrong: seen.filter(([loaded, total]) => total && loaded! > total) };
     }, QUIET);
     expect(seen.why).toBe('connection');
-    expect(seen.last[0]).toBeGreaterThan(packed.length);
-    // That total was not of these bytes: it is as if the server did not say it.
-    expect(seen.last[1]).toBe(0);
+    // WebKit may keep part of what arrives. Past what the server said, that total was not of these bytes: it is as if it did not say it.
+    expect(seen.last[0]).toBeGreaterThan(0);
+    expect(seen.last[1]).toBe(seen.last[0]! > packed.length ? 0 : packed.length);
     expect(seen.wrong).toEqual([]);
     stop();
   });
