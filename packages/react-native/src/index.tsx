@@ -10,13 +10,14 @@ import { jumpOf } from './images.ts';
 import { canGo, clampPage, mountedPages, pageSize, pagesOf, shiftOf, spreadOf, type Layout } from './layout.ts';
 import { isDouble, isTap, type Touch } from './lens.ts';
 import { Flap, Sheet } from './sheet.tsx';
+import { PageNumber, Retry } from './status.tsx';
 import { useTurn, type TurnEvents } from './turn.ts';
-import type { FlipBookController, FlipBookProps, Labels, TurnOptions } from './types.ts';
+import type { FlipBookController, FlipBookProps, Labels, PageContext, TurnOptions } from './types.ts';
 
 export { BookError, parseBook, resolveUrl } from '@foliflip/fold/book';
 export type { Book, BookImage, BookPage, Hotspot } from '@foliflip/fold/book';
 export type {
-  FlipBookController, FlipBookError, FlipBookProps, HotspotTap, Labels, PageChange, PageImage, TurnEnd, TurnOptions, TurnStart,
+  FlipBookController, FlipBookError, FlipBookProps, HotspotTap, Labels, PageChange, PageContext, PageImage, TurnEnd, TurnOptions, TurnStart,
 } from './types.ts';
 
 const LABELS: Labels = {
@@ -31,7 +32,7 @@ const LABELS: Labels = {
 
 /** Page-flip viewer. Needs a GestureHandlerRootView above it, and a height. */
 export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBookController> }) {
-  const { baseUrl, renderPage, renderImage, tapToTurn = false, zoom = true } = props;
+  const { baseUrl, renderPage, renderZoom, renderImage, tapToTurn = false, zoom = true } = props;
   const book = useMemo(() => props.book && parseBook(props.book), [props.book]);
   // Without a book or a number of pages, it may still be loading.
   const count = book ? book.pages.length : (props.pageCount ?? 0);
@@ -187,6 +188,12 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
 
   const pos = spreadOf(layout, index);
   const visible = count ? pagesOf(layout, pos) : [];
+  const contextOf = (i: number): PageContext => ({
+    goTo,
+    open: visible.includes(i),
+    onError: (error) => failed(error, i),
+    placeholder: (again) => <><PageNumber index={i} />{again && <Retry text={text.retry} onPress={again} />}</>,
+  });
   const tap = ({ nativeEvent: { pageX } }: GestureResponderEvent) => {
     if (Math.abs(pageX - grabbed.current) > 8) return;
     pages.current?.measure((_x, _y, width, _height, left) => advance((pageX > left + width / 2 + shiftOf(layout, pos) ? side : -side) as 1 | -1));
@@ -239,7 +246,12 @@ export function FlipBook({ ref, ...props }: FlipBookProps & { ref?: Ref<FlipBook
                       <Sheet key={i} index={i} layout={layout} turn={turn} current={visible.includes(i)} name={text.pages([i + 1], count)}>
                         {book
                           ? <BookPageView book={book} index={i} W={layout.W} base={baseUrl} open={visible.includes(i)} sharp={sharp === i} retry={text.retry} renderImage={renderImage} onHotspot={tapHotspot} onError={failed} />
-                          : <View style={styles.content}>{renderPage?.(i, { goTo })}</View>}
+                          : <View style={styles.content}>{renderPage?.(i, contextOf(i))}</View>}
+                        {!book && renderZoom && sharp === i && (
+                          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[StyleSheet.absoluteFill, styles.content]}>
+                            {renderZoom(i, contextOf(i))}
+                          </View>
+                        )}
                       </Sheet>
                     ))}
                     <Flap layout={layout} turn={turn} />

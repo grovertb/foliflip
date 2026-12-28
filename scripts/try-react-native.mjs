@@ -1,5 +1,6 @@
 // Creates an app with the example of React Native and the packages as npm would get them. Needs a build first.
-//   node scripts/try-react-native.mjs [version of React Native] [folder that does not exist yet]
+//   node scripts/try-react-native.mjs [version of React Native] [folder that does not exist yet] [--pdf]
+// With --pdf, it is the example that opens a PDF.
 import { execSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,10 +16,12 @@ const PEERS = {
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => JSON.parse(readFileSync(path, 'utf8'));
-const version = process.argv[2] ?? '0.89.1';
+const args = process.argv.slice(2).filter((it) => it !== '--pdf');
+const pdf = process.argv.includes('--pdf');
+const version = args[0] ?? '0.89.1';
 const peers = PEERS[version.split('.', 2).join('.')];
 if (!peers) throw new Error(`Add to PEERS the versions that go with React Native ${version}. There are: ${Object.keys(PEERS).join(', ')}`);
-const app = process.argv[3] ? resolve(process.argv[3]) : join(mkdtempSync(join(tmpdir(), 'foliflip-')), 'app');
+const app = args[1] ? resolve(args[1]) : join(mkdtempSync(join(tmpdir(), 'foliflip-')), 'app');
 if (existsSync(app)) throw new Error(`${app} already exists`);
 const run = (command, cwd) => {
   console.log(`> ${command}`);
@@ -31,13 +34,15 @@ mkdirSync(dirname(app), { recursive: true });
 run(`npx -y ${CLI} init FoliFlipExample --version ${version} --package-name com.foliflip.example --directory "${basename(app)}" --pm npm --skip-install --skip-git-init`, dirname(app));
 
 const packed = join(app, 'packed');
-run(`${pnpm} --filter @foliflip/fold --filter @foliflip/react-native pack --pack-destination "${packed}"`, root);
-const file = (name) => `file:packed/${readdirSync(packed).find((it) => it.startsWith(name))}`;
+const ours = ['fold', 'react-native', ...(pdf ? ['react-native-pdf'] : [])];
+run(`${pnpm} ${ours.map((it) => `--filter @foliflip/${it}`).join(' ')} pack --pack-destination "${packed}"`, root);
+// The name goes before the version: foliflip-react-native-0.1.0.tgz.
+const file = (name) => `file:packed/${readdirSync(packed).find((it) => it.startsWith(`foliflip-${name}-`) && /\d/.test(it[name.length + 10]))}`;
 const manifest = read(join(app, 'package.json'));
-Object.assign(manifest.dependencies, peers, { '@foliflip/fold': file('foliflip-fold-'), '@foliflip/react-native': file('foliflip-react-native-') });
+Object.assign(manifest.dependencies, peers, Object.fromEntries(ours.map((it) => [`@foliflip/${it}`, file(it)])));
 writeFileSync(join(app, 'package.json'), JSON.stringify(manifest, null, 2));
 writeFileSync(join(app, 'babel.config.js'), "module.exports = {\n  presets: ['module:@react-native/babel-preset'],\n  plugins: ['react-native-worklets/plugin'],\n};\n");
-cpSync(join(root, 'examples/react-native/App.tsx'), join(app, 'App.tsx'));
+cpSync(join(root, 'examples/react-native', pdf ? 'Pdf.tsx' : 'App.tsx'), join(app, 'App.tsx'));
 
 run('npm install --no-audit --no-fund', app);
 run('npx tsc --noEmit', app);

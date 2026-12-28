@@ -70,6 +70,18 @@ export interface FlipBookController {
   goTo(pageIndex: number, options?: TurnOptions): void;
 }
 
+/** What `renderPage` and `renderZoom` get to draw a page. */
+export interface PageContext {
+  /** Turns to another page, for the links of this one. */
+  goTo: FlipBookController['goTo'];
+  /** Whether the reader sees the page. The others are its neighbours. */
+  open: boolean;
+  /** Tells `onError` that something of this page failed. */
+  onError: (error: unknown) => void;
+  /** What a page shows until its picture arrives: its number. With a function, also the button to try again, that calls it. */
+  placeholder: (again?: () => void) => ReactElement;
+}
+
 export interface FlipBookProps {
   /** The parsed JSON of a book. Use this, or pageCount and renderPage. A bad book throws a BookError. */
   book?: Book;
@@ -77,7 +89,9 @@ export interface FlipBookProps {
   baseUrl?: string;
   pageCount?: number;
   /** Content of a page. Pages far from the open one are unmounted and lose their state. `goTo` is for the links to other pages. */
-  renderPage?: (pageIndex: number, context: Pick<FlipBookController, 'goTo'>) => ReactNode;
+  renderPage?: (pageIndex: number, context: PageContext) => ReactNode;
+  /** Sharper version of a page, shown over it while it is enlarged above 1.5 times. It does not take touches. */
+  renderZoom?: (pageIndex: number, context: PageContext) => ReactNode;
   /** Width divided by height. Default: 0.7071, an A4 sheet. A book uses the one of its first page. */
   pageAspectRatio?: number;
   /** Starts at 0. Only read when the viewer is created. */

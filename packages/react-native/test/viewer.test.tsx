@@ -326,6 +326,30 @@ describe('FlipBook', () => {
     act(() => v.tree.root.findAll((n) => is(n, 'u'))[0]!.props.onClick());
     expect(v.ref.current!.pageIndex).toBe(7);
   });
+  it('gives the pages what the images of a book have: a number, a button to try again and onError', () => {
+    const errors: unknown[] = [];
+    const again = vi.fn();
+    const v = open(live({ onError: (e) => errors.push(e), renderPage: (i, { open, onError, placeholder }) => <u onClick={() => onError('lost')}>{open && placeholder(i ? again : undefined)}</u> }));
+    const texts = () => v.tree.root.findAll((n) => is(n, 'u')).flatMap((u) => u.findAll((n) => is(n, 'Text')).map((n) => n.props.children));
+    expect(texts()).toEqual([1]);
+    v.press('Next page');
+    v.wait();
+    expect(texts()).toEqual([2, 'Try again']);
+    act(() => v.tree.root.findAll((n) => is(n, 'Pressable') && n.findAll((t) => t.props.children === 'Try again').length > 0)[0]!.props.onPress());
+    act(() => v.tree.root.findAll((n) => is(n, 'u'))[1]!.props.onClick());
+    expect([again.mock.calls.length, errors]).toEqual([1, [{ error: 'lost', pageIndex: 1 }]]);
+  });
+  it('shows renderZoom over the enlarged page, without taking its touches', () => {
+    const v = open(live({ renderZoom: (i) => <i>{i}</i> }));
+    const large = () => v.tree.root.findAll((n) => is(n, 'i'));
+    expect(large()).toEqual([]);
+    v.press('Zoom in');
+    v.wait();
+    expect(large().map((n) => [n.props.children, n.parent!.props.pointerEvents])).toEqual([[0, 'none']]);
+    v.press('Zoom out');
+    v.wait();
+    expect(large()).toEqual([]);
+  });
   it('enlarges with the buttons, that say when they reach their limit', () => {
     const v = open(live({ labels: { zoomIn: 'Acercar' } }));
     const off = () => ['Zoom out', 'Acercar'].map((label) => v.by(label).props.accessibilityState.disabled);

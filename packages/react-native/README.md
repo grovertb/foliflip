@@ -56,7 +56,7 @@ A page keeps its state while it is mounted: the open ones and their neighbours, 
 
 Pinch, double tap and two buttons, up to 4 times. While enlarged, one finger moves the book and never turns a page, and what the pages hold still answers. A double tap on a hotspot or a button of a page does not zoom, so they answer at once. Asking for another page goes back to the normal size. Turn it off with `zoom={false}`.
 
-Above 1.5 times, the page in the middle gets its largest image, and lets it go afterwards. Give it one of 2160 pixels with `"use": "zoom"`, so that it is not used before. `renderPage` has no sharper version: its content is only scaled.
+Above 1.5 times, the page in the middle gets its largest image, and lets it go afterwards. Give it one of 2160 pixels with `"use": "zoom"`, so that it is not used before. What `renderPage` returns is only scaled: `renderZoom(pageIndex)` can give a sharper version, shown over it.
 
 With `tapToTurn`, a double tap does not zoom. The names of the buttons are `labels.zoomIn` and `labels.zoomOut`.
 
@@ -67,7 +67,8 @@ The names and the meaning are the ones of [the web](../../docs/options.md): `boo
 What is different:
 
 - Hotspots are included. A link to `#page` turns to that page and gives `href` as `null`. Any other link is for the app to open.
-- Zoom is included, with the `zoom` prop. There are no `plugins` and no `renderZoom`.
+- Zoom is included, with the `zoom` prop. There are no `plugins`.
+- `renderPage` and `renderZoom` return what to show. They also get `open`, `onError` and `placeholder`, for [pages that load something](../../docs/react-native.md#what-renderpage-gets).
 - `baseUrl` has to be a complete address if the images of the book are relative.
 - A page shows its number until its image arrives, and a button to try again if it fails. Its text is `labels.retry`.
 - `renderImage` draws the images with another component, that gets `source`, `style`, `onLoad` and `onError`:
@@ -84,8 +85,11 @@ Screen readers find only the visible pages, each with its name, its text and its
 
 The gesture to go back competes with the one that turns the page. The viewer leaves a margin on each side for the one of Android. On iOS, turn it off in the screen of the book, with `gestureEnabled: false` in React Navigation, and add a button to close it.
 
+## PDF files
+
+They open with [a package apart](../react-native-pdf/README.md), that has native code.
+
 ## Not there yet
 
-- PDF files.
 - The corner that lifts to invite to turn.
 - A book inside a vertical `ScrollView`: vertical moves over the book do not scroll it.

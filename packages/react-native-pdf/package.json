@@ -1,0 +1,73 @@
+{
+  "name": "@foliflip/react-native-pdf",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Opens a PDF in the FoliFlip viewer of React Native, with the PDF reader of the phone.",
+  "keywords": [
+    "react-native",
+    "pdf",
+    "pdf-viewer",
+    "flipbook",
+    "page-flip"
+  ],
+  "license": "MIT",
+  "author": "Grover Trujillo Benites",
+  "homepage": "https://github.com/grovertb/foliflip#readme",
+  "bugs": "https://github.com/grovertb/foliflip/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/grovertb/foliflip.git",
+    "directory": "packages/react-native-pdf"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "spec",
+    "android/build.gradle",
+    "android/src",
+    "ios",
+    "FoliflipPdf.podspec"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsdown",
+    "test": "vitest run"
+  },
+  "codegenConfig": {
+    "name": "FoliflipPdfSpec",
+    "type": "all",
+    "jsSrcsDir": "spec",
+    "android": {
+      "javaPackageName": "com.foliflip.pdf"
+    },
+    "ios": {
+      "modulesProvider": {
+        "FoliflipPdf": "FoliflipPdf"
+      },
+      "componentProvider": {
+        "FoliflipPdfPage": "FoliflipPdfPage"
+      }
+    }
+  },
+  "peerDependencies": {
+    "@foliflip/react-native": "workspace:^",
+    "react": ">=19.0.0",
+    "react-native": ">=0.80.0"
+  },
+  "devDependencies": {
+    "@foliflip/react-native": "workspace:*",
+    "@types/react": "^19.0.0",
+    "@types/react-test-renderer": "^19.3.1",
+    "react": "^19.0.0",
+    "react-native": "0.89.1",
+    "react-test-renderer": "^19.3.1"
+  }
+}

@@ -1,0 +1,30 @@
+# Maestro, on Android: writes the path of a PDF, opens it, and turns a page with the button and another one with the finger.
+# The file has to be on the phone: adb push packages/pdf/test/sample.pdf /data/local/tmp/
+appId: com.foliflip.example
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Address'
+    timeout: 60000
+- tapOn: 'Address'
+- inputText: '/data/local/tmp/sample.pdf'
+- hideKeyboard
+- tapOn: 'Open'
+- extendedWaitUntil:
+    visible: '.*Page 1 of 6.*'
+    timeout: 30000
+- tapOn: 'Next page'
+# The next page is already there, behind the open one, so what says that it turned is that the first one left.
+- extendedWaitUntil:
+    notVisible: '.*Page 1 of 6.*'
+    timeout: 10000
+- swipe:
+    start: 80%, 60%
+    end: 20%, 60%
+- extendedWaitUntil:
+    notVisible: '.*Page 2 of 6.*'
+    timeout: 10000
+- assertVisible: '.*Page 3 of 6.*'
+# A page that could not be drawn has this button.
+- assertNotVisible: 'Try again'
+- takeScreenshot: pdf-page-3
