@@ -32,7 +32,7 @@ The container needs its own height. For pages made of images, with places to tap
 
 **Not included:** curved paper, hard covers, sound.
 
-**Tested on:** Xiaomi 11 Ultra, Android 13, Chrome 159, with TalkBack, and iPhone 14 Pro, Safari, only turning pages. December 2026. The React Native and Flutter versions, on two Android phones, at 60 and 120 Hz, and on no iPhone yet. Their packages for PDF files, on the Xiaomi and on emulators with Android 12 and 16.
+**Tested on:** Xiaomi 11 Ultra, Android 13, Chrome 159, with TalkBack, and iPhone 14 Pro, Safari, only turning pages. December 2026. The React Native and Flutter versions, on two Android phones, at 60 and 120 Hz, one of them also with TalkBack, and on no iPhone yet. Their packages for PDF files, on the Xiaomi and on emulators with Android 12 and 16.
 
 ## Packages
 
@@ -41,7 +41,7 @@ The container needs its own height. For pages made of images, with places to tap
 | [`foliflip`](packages/web/README.md) | The viewer, no framework. `foliflip/zoom` and `foliflip/hotspots` are optional | 9.5 kB, zoom 3.4, hotspots 0.7 |
 | [`@foliflip/react`](packages/react/README.md) | React component, with server rendering | 2 kB |
 | [`@foliflip/pdf`](packages/pdf/README.md) | Opens a PDF in the browser, without uploading it | 4 kB, and PDF.js when a file is opened |
-| [`@foliflip/react-native`](packages/react-native/README.md) | React Native component. Early version. [Guide](docs/react-native.md) | 12.2 kB |
+| [`@foliflip/react-native`](packages/react-native/README.md) | React Native component. Early version. [Guide](docs/react-native.md) | 12.4 kB |
 | [`@foliflip/react-native-pdf`](packages/react-native-pdf/README.md) | Opens a PDF in React Native, with the reader of the phone. On iPhone it is written, but not tried | 1.9 kB, and its native code |
 | [`foliflip` for Flutter](packages/flutter/README.md) | Flutter widget. Early version. [Guide](docs/flutter.md) | |
 | [`foliflip_pdf` for Flutter](packages/flutter_pdf/README.md) | Opens a PDF in Flutter, with the reader of the phone. On iPhone it is written, but not tried | |
